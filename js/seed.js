@@ -176,6 +176,7 @@ export const SEED = [
     version: '1.1.0',
     accent: '#ff8a50',
     icon: 'img/gazyava/icon.webp',
+    iconFit: 'contain',
     shots: shots('gazyava', 2),
     platforms: ['Forge', 'NeoForge', 'Fabric'],
     tags: ['Мод', '1.20.1', '1.21.1', 'Create'],

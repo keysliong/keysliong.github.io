@@ -68,10 +68,13 @@ function md(src) {
 }
 const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? b : c; };
 
+// Иконка всегда в форме печеньки. «fill» — картинка заполняет форму целиком,
+// «contain» — вписана внутрь на цветном фоне (для пиксель-арта и иконок с прозрачным фоном).
+const fitCls = p => safeUrl(p.icon) ? (p.iconFit === 'contain' ? ' pixel' : ' fill') : '';
 function iconHtml(p, cls = 'app-icon cookie') {
   const src = safeUrl(p.icon);
   const inner = src ? `<img src="${esc(src)}" alt="">` : `<span>${esc(p.emoji || '✨')}</span>`;
-  return `<div class="${cls}">${inner}</div>`;
+  return `<div class="${cls}${fitCls(p)}">${inner}</div>`;
 }
 const statusHtml = s => STATUSES[s] ? `<span class="status ${s}" title="${esc(STATUSES[s].hint)}">${STATUSES[s].label}</span>` : '';
 
@@ -249,7 +252,7 @@ function renderHome() {
         </div>
       </div>
       <div class="hero-art" aria-hidden="true">
-        ${icons.map((p, i) => `<a class="orb cookie" href="#/p/${esc(p.id)}" tabindex="-1" style="width:${pos[i].s}%;height:${pos[i].s}%;left:${pos[i].x}%;top:${pos[i].y}%;background:${validColor(p.accent || pos[i].c)};animation-duration:${30 + i * 9}s"><img src="${esc(safeUrl(p.icon))}" alt="" style="animation-duration:${30 + i * 9}s"></a>`).join('')}
+        ${icons.map((p, i) => `<a class="orb cookie${fitCls(p)}" href="#/p/${esc(p.id)}" tabindex="-1" style="width:${pos[i].s}%;height:${pos[i].s}%;left:${pos[i].x}%;top:${pos[i].y}%;background:${validColor(p.accent || pos[i].c)};animation-duration:${30 + i * 9}s"><img src="${esc(safeUrl(p.icon))}" alt="" style="animation-duration:${30 + i * 9}s"></a>`).join('')}
       </div>
     </section>
 
@@ -279,7 +282,7 @@ function card(p, i) {
   const accent = validColor(p.accent);
   const coverHtml = cover
     ? shotImg(cover, 'class="shot" loading="lazy"')
-    : (safeUrl(p.icon) ? `<img class="big-icon" src="${esc(safeUrl(p.icon))}" alt="">` : `<span class="big-emoji">${esc(p.emoji || '✨')}</span>`);
+    : (safeUrl(p.icon) ? `<div class="big-icon cookie${fitCls(p)}"><img src="${esc(safeUrl(p.icon))}" alt=""></div>` : `<span class="big-emoji">${esc(p.emoji || '✨')}</span>`);
   return `
     <a class="card" href="#/p/${esc(p.id)}" style="--accent:${accent};animation-delay:${Math.min(i, 8) * 60}ms">
       <div class="card-cover">${coverHtml}${statusHtml(p.status)}${p.hidden ? '<span class="hidden-badge">скрыт</span>' : ''}</div>
@@ -491,6 +494,10 @@ function openEditor(p = null) {
             <div id="icPrev">${iconHtml({ icon, emoji: d.emoji })}</div>
             <label class="btn tonal small">Загрузить<input type="file" accept="image/*" id="icFile" hidden></label>
             <input name="emoji" maxlength="4" value="${esc(d.emoji)}" placeholder="или эмодзи" style="width:120px;padding:9px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface-2)">
+            <select name="iconFit" style="padding:9px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface-2)">
+              <option value="fill" ${d.iconFit !== 'contain' ? 'selected' : ''}>Заполнить форму</option>
+              <option value="contain" ${d.iconFit === 'contain' ? 'selected' : ''}>Вписать в форму</option>
+            </select>
             <button type="button" class="btn outline small" id="icDel">Убрать картинку</button>
           </div>
         </div>
@@ -517,6 +524,7 @@ function openEditor(p = null) {
   const f = $('#ed');
   const err = $('#edErr');
   modal.querySelectorAll('[data-close]').forEach(b => b.onclick = () => modal.close());
+  f.iconFit.onchange = () => { $('#icPrev').innerHTML = iconHtml({ icon, emoji: f.emoji.value, iconFit: f.iconFit.value }); };
   if (isNew) f.title.oninput = () => { if (!f.id.dataset.touched) f.id.value = slug(f.title.value); };
   if (isNew) f.id.oninput = () => { f.id.dataset.touched = '1'; };
 
@@ -530,7 +538,7 @@ function openEditor(p = null) {
   drawShots();
 
   $('#icFile').onchange = async e => {
-    try { icon = await compress(e.target.files[0], 256, 0.9); $('#icPrev').innerHTML = iconHtml({ icon }); } catch (x) { err.textContent = x.message; }
+    try { icon = await compress(e.target.files[0], 256, 0.9); $('#icPrev').innerHTML = iconHtml({ icon, iconFit: f.iconFit.value }); } catch (x) { err.textContent = x.message; }
   };
   $('#icDel').onclick = () => { icon = ''; $('#icPrev').innerHTML = iconHtml({ emoji: f.emoji.value }); };
   $('#shUrl').onclick = () => {
@@ -575,7 +583,7 @@ function openEditor(p = null) {
       title: f.title.value.trim(), tagline: f.tagline.value.trim(),
       status: f.status.value || 'wip', category: f.category.value, version: f.version.value.trim(),
       accent: f.accent.value, tags: list(f.tags.value), platforms: list(f.platforms.value),
-      description: f.description.value, links, icon, emoji: f.emoji.value.trim(), shots,
+      description: f.description.value, links, icon, iconFit: f.iconFit.value, emoji: f.emoji.value.trim(), shots,
       order: Number(f.order.value) || 0, hidden: f.hidden.checked, deleted: false,
       updatedAt: state.fb.fs.serverTimestamp(),
     };
