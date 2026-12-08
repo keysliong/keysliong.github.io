@@ -129,7 +129,7 @@ export const SEED = [
     version: '1.0.0',
     accent: '#7fd8be',
     icon: '',
-    emoji: '🏝️',
+    glyph: 'island',
     shots: [],
     platforms: ['Windows'],
     tags: ['Rust', 'Виджеты'],
@@ -154,7 +154,7 @@ export const SEED = [
     status: 'alpha',
     accent: '#8ea1ff',
     icon: '',
-    emoji: '🪶',
+    glyph: 'feather',
     shots: [],
     platforms: ['Windows'],
     tags: ['Rust', 'Оптимизация'],
@@ -208,7 +208,7 @@ export const SEED = [
     version: '1.0.0',
     accent: '#ffd166',
     icon: '',
-    emoji: '💬',
+    glyph: 'chat',
     shots: [],
     platforms: ['Fabric'],
     tags: ['Мод', 'Kotlin', '1.20.1', '1.21.1'],
@@ -231,13 +231,13 @@ export const SEED = [
     status: 'release',
     accent: '#ff5c5c',
     icon: '',
-    emoji: '🎄',
+    glyph: 'tree',
     shots: shots('newyear-hud', 1),
     platforms: ['Java Edition'],
     tags: ['Ресурспак', '1.20.1', '1.21.1'],
     order: 9,
     links: [],
-    description: `❄ Новогодний HUD ❄ — подарки, печеньки, свитер и леденец прямо в интерфейсе.
+    description: `Новогодний HUD — подарки, печеньки, свитер и леденец прямо в интерфейсе.
 
 ## Что внутри
 - Перерисованные **сердечки, голод, броня и хотбар** в новогоднем стиле.

@@ -302,3 +302,30 @@ dialog::backdrop { background: rgba(10, 6, 18, .55); backdrop-filter: blur(6px);
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* иконки */
+.ic { width: 20px; height: 20px; flex: none; }
+.btn .ic { width: 19px; height: 19px; }
+.icon-btn .ic { width: 22px; height: 22px; }
+.ic.big { width: 44px; height: 44px; opacity: .6; margin-bottom: 8px; }
+.ic.heart { transition: transform .5s var(--ease), fill .3s, color .3s; }
+.ic.heart.on { fill: #ff8fb1; color: #ff8fb1; transform: scale(1.15); }
+.like-btn.on .ic.heart { fill: #8c1d4a; color: #8c1d4a; }
+.likes .ic { width: 17px; height: 17px; }
+.search .ic { color: var(--muted); }
+.back .ic { width: 18px; height: 18px; }
+.menu button { display: flex; align-items: center; gap: 10px; }
+.menu .ic { width: 18px; height: 18px; color: var(--muted); }
+.g { background: var(--accent) !important; }
+.glyph { width: 56%; height: 56%; color: #21123a; stroke-width: 1.8; }
+.app-icon .glyph { width: 60%; height: 60%; }
+.card-cover .big-icon .glyph { width: 52%; height: 52%; }
+.p-icon .glyph { width: 52%; height: 52%; }
+.foot-logo { display: inline-block; width: 20px; height: 20px; vertical-align: -5px; }
+.shot-item button { display: grid; place-items: center; padding: 0; }
+.shot-item button .ic { width: 14px; height: 14px; }
+.lightbox .icon-btn .ic { width: 26px; height: 26px; }
+.verify-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; padding: 10px clamp(16px, 4vw, 48px); background: color-mix(in oklab, #ffd166 22%, var(--surface)); border-bottom: 1px solid var(--line); font-weight: 600; font-size: 14.5px; }
+.verify-bar .ic { color: #e0a100; }
+.sent { text-align: center; display: grid; gap: 10px; justify-items: center; }
+.sent .ic { width: 56px; height: 56px; color: var(--accent-strong); }

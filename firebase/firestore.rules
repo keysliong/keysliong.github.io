@@ -1,10 +1,10 @@
 rules_version = '2';
 // Правила сайта keysliong.github.io.
 // Все могут смотреть проекты. Добавлять, менять и удалять их может только владелец.
-// Любой вошедший может поставить или убрать свой лайк.
+// Любой вошедший с подтверждённой почтой может поставить лайк и убрать свой.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function owner() { return request.auth != null && request.auth.uid == 'OWNER_UID'; }
+    function owner() { return request.auth != null && request.auth.uid == 'bzqPQlL936S9fyjkbv05b8zmvXr2'; }
 
     match /projects/{id} {
       allow read: if true;
@@ -13,6 +13,7 @@ service cloud.firestore {
       match /likes/{uid} {
         allow read: if true;
         allow create: if request.auth != null && request.auth.uid == uid
+          && request.auth.token.email_verified == true
           && request.resource.data.keys().hasOnly(['at']);
         allow delete: if request.auth != null && request.auth.uid == uid;
       }

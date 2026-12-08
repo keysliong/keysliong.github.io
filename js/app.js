@@ -1,5 +1,6 @@
 import { SEED, CATEGORIES, STATUSES } from './seed.js';
 import { firebaseConfig, OWNER_UID } from './config.js';
+import { icon, GLYPHS } from './icons.js';
 
 const V = '12.6.0';
 const $ = (s, el = document) => el.querySelector(s);
@@ -70,10 +71,10 @@ const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 
 
 // Иконка всегда в форме печеньки. «fill» — картинка заполняет форму целиком,
 // «contain» — вписана внутрь на цветном фоне (для пиксель-арта и иконок с прозрачным фоном).
-const fitCls = p => safeUrl(p.icon) ? (p.iconFit === 'contain' ? ' pixel' : ' fill') : '';
+const fitCls = p => safeUrl(p.icon) ? (p.iconFit === 'contain' ? ' pixel' : ' fill') : ' g';
 function iconHtml(p, cls = 'app-icon cookie') {
   const src = safeUrl(p.icon);
-  const inner = src ? `<img src="${esc(src)}" alt="">` : `<span>${esc(p.emoji || '✨')}</span>`;
+  const inner = src ? `<img src="${esc(src)}" alt="">` : icon(GLYPHS[p.glyph] ? p.glyph : 'sparkle', 'glyph');
   return `<div class="${cls}${fitCls(p)}">${inner}</div>`;
 }
 const statusHtml = s => STATUSES[s] ? `<span class="status ${s}" title="${esc(STATUSES[s].hint)}">${STATUSES[s].label}</span>` : '';
@@ -112,6 +113,7 @@ function firebase() {
       const fapp = initializeApp(firebaseConfig);
       const db = fs.getFirestore(fapp);
       const auth = au.getAuth(fapp);
+      auth.languageCode = 'ru';
       return { db, auth, fs, au };
     } catch (e) {
       console.warn('Firebase недоступен', e);
@@ -162,6 +164,7 @@ async function loadMyLikes() {
 }
 async function toggleLike(id) {
   if (!state.user) return openAuth('login', 'Войдите, чтобы ставить лайки');
+  if (!state.user.emailVerified) return toast('Сначала подтвердите почту — письмо уже у вас в ящике');
   const { fs, db } = state.fb;
   const ref = fs.doc(db, 'projects', id, 'likes', state.user.uid);
   const on = state.myLikes.has(id);
@@ -176,7 +179,7 @@ async function toggleLike(id) {
 // ---------- шапка ----------
 function renderTheme() {
   const t = document.documentElement.dataset.theme;
-  $('#themeBtn').textContent = t === 'dark' ? '☀️' : '🌙';
+  $('#themeBtn').innerHTML = icon(t === 'dark' ? 'sun' : 'moon');
 }
 $('#themeBtn').onclick = () => {
   const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -184,9 +187,45 @@ $('#themeBtn').onclick = () => {
   localStorage.setItem('theme', t);
   renderTheme();
 };
+$('#addBtn').innerHTML = `${icon('plus')} Проект`;
 $('#addBtn').onclick = () => openEditor();
 
+// полоска «подтвердите почту» под шапкой
+function renderVerify() {
+  let bar = $('#verifyBar');
+  const need = state.user && !state.user.emailVerified;
+  if (!need) { bar?.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'verifyBar'; bar.className = 'verify-bar'; $('.top').after(bar); }
+  bar.innerHTML = `${icon('mail')}<span>Подтвердите почту <b>${esc(state.user.email)}</b>: мы отправили на неё письмо со ссылкой.</span>
+    <button class="btn small tonal" data-v="check">${icon('check')} Я подтвердил</button>
+    <button class="btn small outline" data-v="send">${icon('refresh')} Отправить ещё раз</button>`;
+  bar.onclick = async e => {
+    const v = e.target.closest('[data-v]')?.dataset.v;
+    if (v === 'send') {
+      try { await state.fb.au.sendEmailVerification(state.user); toast('Письмо отправлено ещё раз'); }
+      catch (x) { toast(authError(x.code)); }
+    }
+    if (v === 'check') {
+      if (await refreshVerified()) toast('Почта подтверждена, спасибо!');
+      else toast('Пока не подтверждена. Проверьте папку «Спам»');
+    }
+  };
+}
+async function refreshVerified() {
+  if (!state.user) return false;
+  await state.user.reload();
+  if (state.user.emailVerified) {
+    await state.user.getIdToken(true);
+    state.user = state.fb.auth.currentUser;
+    renderAccount(); render();
+    return true;
+  }
+  return false;
+}
+window.addEventListener('focus', () => { if (state.user && !state.user.emailVerified) refreshVerified().catch(() => {}); });
+
 function renderAccount() {
+  renderVerify();
   const box = $('#account');
   $('#addBtn').hidden = !isOwner();
   if (!state.user) {
@@ -205,10 +244,10 @@ function toggleMenu() {
   const m = document.createElement('div');
   m.className = 'menu';
   m.innerHTML = `
-    <div class="who"><b>${esc(name)}</b><small>${esc(state.user.email || '')}</small>${isOwner() ? '<br><span class="status release">владелец</span>' : ''}</div>
-    ${isOwner() ? '<button data-a="add">＋ Новый проект</button>' : ''}
-    <button data-a="name">Сменить имя</button>
-    <button data-a="out">Выйти</button>`;
+    <div class="who"><b>${esc(name)}</b><small>${esc(state.user.email || '')}</small>${state.user.emailVerified ? '' : '<br><span class="status alpha">почта не подтверждена</span>'}${isOwner() ? '<br><span class="status release">владелец</span>' : ''}</div>
+    ${isOwner() ? `<button data-a="add">${icon('plus')} Новый проект</button>` : ''}
+    <button data-a="name">${icon('user')} Сменить имя</button>
+    <button data-a="out">${icon('logout')} Выйти</button>`;
   document.body.append(m);
   m.onclick = async e => {
     const a = e.target.closest('button')?.dataset.a;
@@ -261,14 +300,14 @@ function renderHome() {
         <button class="chip ${f.cat === 'all' ? 'on' : ''}" data-cat="all">Все</button>
         ${cats.map(([k, v]) => `<button class="chip ${f.cat === k ? 'on' : ''}" data-cat="${k}">${v}</button>`).join('')}
       </div>
-      <label class="search"><span aria-hidden="true">🔍</span><input id="q" type="search" placeholder="Поиск по проектам и тегам" value="${esc(f.q)}"></label>
+      <label class="search">${icon('search')}<input id="q" type="search" placeholder="Поиск по проектам и тегам" value="${esc(f.q)}"></label>
     </div>
     <div class="chips" role="group" aria-label="Стадия" style="margin:-8px 0 26px">
       <button class="chip ${f.status === 'all' ? 'on' : ''}" data-st="all">Любая стадия</button>
       ${sts.map(([k, v]) => `<button class="chip ${f.status === k ? 'on' : ''}" data-st="${k}">${v.label}</button>`).join('')}
     </div>
 
-    ${list.length ? `<div class="grid">${list.map(card).join('')}</div>` : `<p class="empty">Ничего не нашлось 🍪</p>`}
+    ${list.length ? `<div class="grid">${list.map(card).join('')}</div>` : `<p class="empty">${icon('search', 'ic big')}<br>Ничего не нашлось</p>`}
   `;
   app.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { f.cat = b.dataset.cat; renderHome(); });
   app.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { f.status = b.dataset.st; renderHome(); });
@@ -282,7 +321,7 @@ function card(p, i) {
   const accent = validColor(p.accent);
   const coverHtml = cover
     ? shotImg(cover, 'class="shot" loading="lazy"')
-    : (safeUrl(p.icon) ? `<div class="big-icon cookie${fitCls(p)}"><img src="${esc(safeUrl(p.icon))}" alt=""></div>` : `<span class="big-emoji">${esc(p.emoji || '✨')}</span>`);
+    : (safeUrl(p.icon) ? `<div class="big-icon cookie${fitCls(p)}"><img src="${esc(safeUrl(p.icon))}" alt=""></div>` : `<div class="big-icon cookie g">${icon(GLYPHS[p.glyph] ? p.glyph : 'sparkle', 'glyph')}</div>`);
   return `
     <a class="card" href="#/p/${esc(p.id)}" style="--accent:${accent};animation-delay:${Math.min(i, 8) * 60}ms">
       <div class="card-cover">${coverHtml}${statusHtml(p.status)}${p.hidden ? '<span class="hidden-badge">скрыт</span>' : ''}</div>
@@ -291,7 +330,7 @@ function card(p, i) {
         <p>${esc(p.tagline)}</p>
         <div class="card-foot">
           <div class="tags">${(p.tags || []).slice(0, 3).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
-          <span class="likes" title="Лайки">${state.myLikes.has(p.id) ? '💜' : '🤍'} <span data-likes="${esc(p.id)}">${state.likes.get(p.id) ?? 0}</span></span>
+          <span class="likes" title="Лайки">${icon('heart', state.myLikes.has(p.id) ? 'ic heart on' : 'ic heart')} <span data-likes="${esc(p.id)}">${state.likes.get(p.id) ?? 0}</span></span>
         </div>
       </div>
     </a>`;
@@ -301,7 +340,7 @@ function card(p, i) {
 function renderProject(id) {
   const p = getProject(id);
   if (!p) {
-    app.innerHTML = state.fb ? `<a class="back" href="#/">← Все проекты</a><p class="empty">Проект не найден 🍪</p>` : `<div class="skeleton" style="margin-top:40px"></div>`;
+    app.innerHTML = state.fb ? `<a class="back" href="#/">${icon('back')} Все проекты</a><p class="empty">Проект не найден</p>` : `<div class="skeleton" style="margin-top:40px"></div>`;
     return;
   }
   document.title = `${p.title} — keysliong`;
@@ -313,7 +352,7 @@ function renderProject(id) {
 
   app.innerHTML = `
     <div style="--accent:${accent}">
-      <a class="back" href="#/">← Все проекты</a>
+      <a class="back" href="#/">${icon('back')} Все проекты</a>
       <section class="p-hero">
         ${iconHtml(p, 'p-icon cookie')}
         <div>
@@ -321,10 +360,10 @@ function renderProject(id) {
           <h1>${esc(p.title)}</h1>
           <p class="tagline">${esc(p.tagline)}</p>
           <div class="p-actions">
-            ${primary ? `<a class="btn" href="${esc(safeUrl(primary.url))}" target="_blank" rel="noopener">⬇ ${esc(primary.label)}</a>` : ''}
-            <button class="btn ${liked ? 'like-btn on' : 'tonal like-btn'}" id="likeBtn"><span class="heart">${liked ? '💜' : '🤍'}</span> <span data-likes="${esc(p.id)}">${state.likes.get(p.id) ?? 0}</span></button>
-            <button class="btn outline" id="shareBtn">Поделиться</button>
-            ${isOwner() ? `<button class="btn outline" id="editBtn">✎ Изменить</button>` : ''}
+            ${primary ? `<a class="btn" href="${esc(safeUrl(primary.url))}" target="_blank" rel="noopener">${icon('download')} ${esc(primary.label)}</a>` : ''}
+            <button class="btn ${liked ? 'like-btn on' : 'tonal like-btn'}" id="likeBtn">${icon('heart', liked ? 'ic heart on' : 'ic heart')} <span data-likes="${esc(p.id)}">${state.likes.get(p.id) ?? 0}</span></button>
+            <button class="btn outline" id="shareBtn">${icon('share')} Поделиться</button>
+            ${isOwner() ? `<button class="btn outline" id="editBtn">${icon('edit')} Изменить</button>` : ''}
           </div>
         </div>
       </section>
@@ -334,7 +373,7 @@ function renderProject(id) {
       <div class="p-body">
         <article class="prose">${md(p.description) || '<p>Описание скоро появится.</p>'}</article>
         <aside class="side">
-          ${links.length ? `<div class="side-card"><h4>Ссылки</h4><div class="links-list">${links.map(l => `<a class="btn ${l === primary ? '' : 'outline'} small" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener"><span>${esc(l.label)}</span><span>↗</span></a>`).join('')}</div></div>` : ''}
+          ${links.length ? `<div class="side-card"><h4>Ссылки</h4><div class="links-list">${links.map(l => `<a class="btn ${l === primary ? '' : 'outline'} small" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener"><span>${esc(l.label)}</span>${icon('external')}</a>`).join('')}</div></div>` : ''}
           ${p.platforms?.length ? `<div class="side-card"><h4>Платформы</h4><div class="tags">${p.platforms.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div></div>` : ''}
           ${p.tags?.length ? `<div class="side-card"><h4>Теги</h4><div class="tags">${p.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div></div>` : ''}
           <div class="side-card"><h4>Стадия</h4>${statusHtml(p.status)}<p style="margin:8px 0 0;color:var(--muted);font-size:14px">${esc(STATUSES[p.status]?.hint || '')}</p></div>
@@ -359,8 +398,8 @@ function openLightbox(list, i) {
   const show = async () => {
     lb.innerHTML = `
       <img alt="Скриншот ${i + 1}">
-      <button class="icon-btn lb-close" aria-label="Закрыть">✕</button>
-      ${list.length > 1 ? `<button class="icon-btn lb-prev" aria-label="Назад">‹</button><button class="icon-btn lb-next" aria-label="Вперёд">›</button><span class="lb-count">${i + 1} / ${list.length}</span>` : ''}`;
+      <button class="icon-btn lb-close" aria-label="Закрыть">${icon('close')}</button>
+      ${list.length > 1 ? `<button class="icon-btn lb-prev" aria-label="Назад">${icon('left')}</button><button class="icon-btn lb-next" aria-label="Вперёд">${icon('right')}</button><span class="lb-count">${i + 1} / ${list.length}</span>` : ''}`;
     lb.querySelector('img').src = await resolveShot(list[i]);
   };
   const close = () => { lb.hidden = true; document.removeEventListener('keydown', key); };
@@ -385,7 +424,7 @@ async function openAuth(mode = 'login', note = '') {
   const draw = () => {
     modal.innerHTML = `
       <form method="dialog" class="m-wrap">
-        <div class="m-head"><h2>${mode === 'reset' ? 'Сброс пароля' : 'Аккаунт'}</h2><button type="button" class="icon-btn" data-close aria-label="Закрыть">✕</button></div>
+        <div class="m-head"><h2>${mode === 'reset' ? 'Сброс пароля' : 'Аккаунт'}</h2><button type="button" class="icon-btn" data-close aria-label="Закрыть">${icon('close')}</button></div>
         <div class="m-body">
           ${note ? `<p style="margin:0;color:var(--muted)">${esc(note)}</p>` : ''}
           ${mode !== 'reset' ? `<div class="tabs"><button type="button" data-m="login" class="${mode === 'login' ? 'on' : ''}">Вход</button><button type="button" data-m="register" class="${mode === 'register' ? 'on' : ''}">Регистрация</button></div>` : ''}
@@ -412,11 +451,20 @@ async function openAuth(mode = 'login', note = '') {
         if (mode === 'register') {
           const c = await au.createUserWithEmailAndPassword(auth, fd.get('email'), fd.get('pass'));
           await au.updateProfile(c.user, { displayName: String(fd.get('name')).trim() });
+          await au.sendEmailVerification(c.user);
+          state.user = c.user;
           renderAccount();
+          modal.innerHTML = `<div class="m-body sent" style="padding:32px 26px">
+            ${icon('mail')}
+            <h2 style="margin:0;font-family:var(--display);font-size:22px">Проверьте почту</h2>
+            <p style="margin:0;color:var(--muted)">Мы отправили письмо на <b>${esc(c.user.email)}</b>. Откройте его и нажмите на ссылку, чтобы подтвердить аккаунт. Если письма нет — загляните в «Спам».</p>
+            <button class="btn" data-close>Понятно</button></div>`;
+          modal.querySelector('[data-close]').onclick = () => modal.close();
+          return;
         }
         if (mode === 'reset') { await au.sendPasswordResetEmail(auth, fd.get('email')); toast('Письмо отправлено'); }
         modal.close();
-        if (mode !== 'reset') toast(mode === 'login' ? 'С возвращением!' : 'Аккаунт создан 🍪');
+        if (mode !== 'reset') toast(mode === 'login' ? 'С возвращением!' : 'Аккаунт создан');
       } catch (err) {
         $('#authErr').textContent = authError(err.code);
         btn.disabled = false;
@@ -464,11 +512,11 @@ function openEditor(p = null) {
   const isNew = !p;
   const d = p ? structuredClone({ ...p, createdAt: undefined, updatedAt: undefined }) : { category: 'app', status: 'wip', accent: '#d0bcff', shots: [], links: [], tags: [], platforms: [], order: projects({ withHidden: true }).length + 1 };
   let shots = [...(d.shots || [])];
-  let icon = d.icon || '';
+  let ic = d.icon || '';
   modal.className = 'wide';
   modal.innerHTML = `
     <form class="m-wrap" id="ed">
-      <div class="m-head"><h2>${isNew ? 'Новый проект' : 'Изменить: ' + esc(d.title)}</h2><button type="button" class="icon-btn" data-close aria-label="Закрыть">✕</button></div>
+      <div class="m-head"><h2>${isNew ? 'Новый проект' : 'Изменить: ' + esc(d.title)}</h2><button type="button" class="icon-btn" data-close aria-label="Закрыть">${icon('close')}</button></div>
       <div class="m-body">
         <div class="row">
           <label class="field"><span>Название</span><input name="title" required maxlength="80" value="${esc(d.title)}"></label>
@@ -491,9 +539,9 @@ function openEditor(p = null) {
         <label class="field"><span>Ссылки</span><textarea name="links" rows="3" placeholder="Скачать для Windows | https://...&#10;GitHub | https://github.com/...">${esc((d.links || []).map(l => `${l.label} | ${l.url}`).join('\n'))}</textarea><small>Каждая с новой строки: «Название | адрес». Первая станет большой кнопкой «Скачать».</small></label>
         <div class="field"><span>Иконка</span>
           <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-            <div id="icPrev">${iconHtml({ icon, emoji: d.emoji })}</div>
-            <label class="btn tonal small">Загрузить<input type="file" accept="image/*" id="icFile" hidden></label>
-            <input name="emoji" maxlength="4" value="${esc(d.emoji)}" placeholder="или эмодзи" style="width:120px;padding:9px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface-2)">
+            <div id="icPrev">${iconHtml({ icon: ic, glyph: d.glyph })}</div>
+            <label class="btn tonal small">${icon('image')} Загрузить<input type="file" accept="image/*" id="icFile" hidden></label>
+            <select name="glyph" title="Значок, если нет картинки" style="padding:9px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface-2)">${Object.entries(GLYPHS).map(([k, v]) => `<option value="${k}" ${d.glyph === k ? 'selected' : ''}>Значок: ${v}</option>`).join('')}</select>
             <select name="iconFit" style="padding:9px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface-2)">
               <option value="fill" ${d.iconFit !== 'contain' ? 'selected' : ''}>Заполнить форму</option>
               <option value="contain" ${d.iconFit === 'contain' ? 'selected' : ''}>Вписать в форму</option>
@@ -504,8 +552,8 @@ function openEditor(p = null) {
         <div class="field"><span>Скриншоты</span>
           <div class="shot-list" id="shots"></div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
-            <label class="btn tonal small">＋ Загрузить файлы<input type="file" accept="image/*" multiple id="shFile" hidden></label>
-            <button type="button" class="btn outline small" id="shUrl">＋ По ссылке</button>
+            <label class="btn tonal small">${icon('plus')} Загрузить файлы<input type="file" accept="image/*" multiple id="shFile" hidden></label>
+            <button type="button" class="btn outline small" id="shUrl">${icon('link')} По ссылке</button>
           </div>
           <small>Картинки сжимаются автоматически. Первая станет обложкой карточки.</small>
         </div>
@@ -524,13 +572,13 @@ function openEditor(p = null) {
   const f = $('#ed');
   const err = $('#edErr');
   modal.querySelectorAll('[data-close]').forEach(b => b.onclick = () => modal.close());
-  f.iconFit.onchange = () => { $('#icPrev').innerHTML = iconHtml({ icon, emoji: f.emoji.value, iconFit: f.iconFit.value }); };
+  f.iconFit.onchange = () => { $('#icPrev').innerHTML = iconHtml({ icon: ic, glyph: f.glyph.value, iconFit: f.iconFit.value }); };
   if (isNew) f.title.oninput = () => { if (!f.id.dataset.touched) f.id.value = slug(f.title.value); };
   if (isNew) f.id.oninput = () => { f.id.dataset.touched = '1'; };
 
   const drawShots = () => {
     const box = $('#shots');
-    box.innerHTML = shots.map((s, i) => `<div class="shot-item">${shotImg(s)}${i ? `<button type="button" class="mv" data-mv="${i}" title="Сделать первым">★</button>` : ''}<button type="button" data-rm="${i}" title="Убрать">✕</button></div>`).join('') || '<small style="color:var(--muted)">Пока нет скриншотов</small>';
+    box.innerHTML = shots.map((s, i) => `<div class="shot-item">${shotImg(s)}${i ? `<button type="button" class="mv" data-mv="${i}" title="Сделать первым">${icon('star')}</button>` : ''}<button type="button" data-rm="${i}" title="Убрать">${icon('close')}</button></div>`).join('') || '<small style="color:var(--muted)">Пока нет скриншотов</small>';
     box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { shots.splice(+b.dataset.rm, 1); drawShots(); });
     box.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const [x] = shots.splice(+b.dataset.mv, 1); shots.unshift(x); drawShots(); });
     hydrateShots(box);
@@ -538,9 +586,10 @@ function openEditor(p = null) {
   drawShots();
 
   $('#icFile').onchange = async e => {
-    try { icon = await compress(e.target.files[0], 256, 0.9); $('#icPrev').innerHTML = iconHtml({ icon, iconFit: f.iconFit.value }); } catch (x) { err.textContent = x.message; }
+    try { ic = await compress(e.target.files[0], 256, 0.9); $('#icPrev').innerHTML = iconHtml({ icon: ic, iconFit: f.iconFit.value }); } catch (x) { err.textContent = x.message; }
   };
-  $('#icDel').onclick = () => { icon = ''; $('#icPrev').innerHTML = iconHtml({ emoji: f.emoji.value }); };
+  $('#icDel').onclick = () => { ic = ''; $('#icPrev').innerHTML = iconHtml({ glyph: f.glyph.value }); };
+  f.glyph.onchange = () => { if (!ic) $('#icPrev').innerHTML = iconHtml({ glyph: f.glyph.value }); };
   $('#shUrl').onclick = () => {
     const u = prompt('Ссылка на картинку (https://...)');
     if (u && safeUrl(u)) { shots.push(u.trim()); drawShots(); }
@@ -583,7 +632,7 @@ function openEditor(p = null) {
       title: f.title.value.trim(), tagline: f.tagline.value.trim(),
       status: f.status.value || 'wip', category: f.category.value, version: f.version.value.trim(),
       accent: f.accent.value, tags: list(f.tags.value), platforms: list(f.platforms.value),
-      description: f.description.value, links, icon, iconFit: f.iconFit.value, emoji: f.emoji.value.trim(), shots,
+      description: f.description.value, links, icon: ic, iconFit: f.iconFit.value, glyph: f.glyph.value, shots,
       order: Number(f.order.value) || 0, hidden: f.hidden.checked, deleted: false,
       updatedAt: state.fb.fs.serverTimestamp(),
     };
@@ -593,7 +642,7 @@ function openEditor(p = null) {
     try {
       await state.fb.fs.setDoc(state.fb.fs.doc(state.fb.db, 'projects', id), data);
       modal.close();
-      toast(isNew ? 'Проект опубликован 🎉' : 'Сохранено');
+      toast(isNew ? 'Проект опубликован' : 'Сохранено');
       location.hash = '#/p/' + id;
     } catch (x) { err.textContent = 'Не удалось сохранить: ' + (x.code || x.message); btn.disabled = false; }
   };

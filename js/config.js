@@ -10,7 +10,7 @@ export const firebaseConfig = {
 
 // UID владельца сайта: только он может добавлять, менять и удалять проекты.
 // Такой же UID записан в firebase/firestore.rules.
-export const OWNER_UID = '';
+export const OWNER_UID = 'bzqPQlL936S9fyjkbv05b8zmvXr2';
 
 export const SITE = {
   author: 'keysliong',
