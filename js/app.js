@@ -1,0 +1,613 @@
+import { SEED, CATEGORIES, STATUSES } from './seed.js';
+import { firebaseConfig, OWNER_UID } from './config.js';
+
+const V = '12.6.0';
+const $ = (s, el = document) => el.querySelector(s);
+const app = $('#app');
+const modal = $('#modal');
+
+// ---------- состояние ----------
+const state = {
+  remote: new Map(),      // проекты из базы (перекрывают стартовые)
+  likes: new Map(),       // id -> число лайков
+  myLikes: new Set(),
+  user: null,
+  fb: null,               // { db, auth, fs, au }
+  filter: { cat: 'all', status: 'all', q: '' },
+  shotCache: new Map(),
+};
+const isOwner = () => !!state.user && !!OWNER_UID && state.user.uid === OWNER_UID;
+
+function projects({ withHidden = false } = {}) {
+  const map = new Map(SEED.map(p => [p.id, { ...p, seed: true }]));
+  for (const [id, r] of state.remote) map.set(id, { ...(map.get(id) || {}), ...r, id });
+  let list = [...map.values()].filter(p => !p.deleted);
+  if (!withHidden) list = list.filter(p => !p.hidden);
+  return list.sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
+}
+const getProject = id => projects({ withHidden: isOwner() }).find(p => p.id === id);
+
+// ---------- утилиты ----------
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeUrl = u => {
+  u = String(u || '').trim();
+  if (/^(https?:|mailto:)/i.test(u) || /^(img\/|data:image\/)/.test(u)) return u;
+  return '';
+};
+const validColor = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#d0bcff';
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2800);
+}
+function inline(s) {
+  return s
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, t, u) => {
+      const url = safeUrl(u.replace(/&amp;/g, '&'));
+      return url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${t}</a>` : t;
+    });
+}
+function md(src) {
+  const lines = esc(src || '').split(/\r?\n/);
+  let out = '', list = false, para = [];
+  const flush = () => { if (para.length) { out += `<p>${inline(para.join(' '))}</p>`; para = []; } };
+  const close = () => { if (list) { out += '</ul>'; list = false; } };
+  for (const raw of lines) {
+    const l = raw.trim();
+    let m;
+    if (!l) { flush(); close(); continue; }
+    if ((m = l.match(/^(#{1,3})\s+(.*)$/))) { flush(); close(); const lv = Math.min(3, m[1].length + 1); out += `<h${lv}>${inline(m[2])}</h${lv}>`; continue; }
+    if ((m = l.match(/^[-*•]\s+(.*)$/))) { flush(); if (!list) { out += '<ul>'; list = true; } out += `<li>${inline(m[1])}</li>`; continue; }
+    close(); para.push(l);
+  }
+  flush(); close();
+  return out;
+}
+const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? b : c; };
+
+function iconHtml(p, cls = 'app-icon cookie') {
+  const src = safeUrl(p.icon);
+  const inner = src ? `<img src="${esc(src)}" alt="">` : `<span>${esc(p.emoji || '✨')}</span>`;
+  return `<div class="${cls}">${inner}</div>`;
+}
+const statusHtml = s => STATUSES[s] ? `<span class="status ${s}" title="${esc(STATUSES[s].hint)}">${STATUSES[s].label}</span>` : '';
+
+// скриншоты, загруженные с сайта, лежат в коллекции shots и подставляются по ссылке «shot:<id>»
+async function resolveShot(ref) {
+  if (!String(ref).startsWith('shot:')) return safeUrl(ref);
+  const id = ref.slice(5);
+  if (state.shotCache.has(id)) return state.shotCache.get(id);
+  const fb = await firebase();
+  if (!fb) return '';
+  const p = fb.fs.getDoc(fb.fs.doc(fb.db, 'shots', id)).then(s => s.exists() ? s.data().data : '').catch(() => '');
+  state.shotCache.set(id, p);
+  return p;
+}
+function hydrateShots(root = document) {
+  root.querySelectorAll('img[data-shot]').forEach(async img => {
+    const src = await resolveShot(img.dataset.shot);
+    if (src) img.src = src;
+    img.removeAttribute('data-shot');
+  });
+}
+const shotImg = (ref, attrs = '') => String(ref).startsWith('shot:')
+  ? `<img data-shot="${esc(ref)}" alt="" ${attrs}>`
+  : `<img src="${esc(safeUrl(ref))}" alt="" ${attrs}>`;
+
+// ---------- Firebase ----------
+let fbPromise;
+function firebase() {
+  if (!fbPromise) fbPromise = (async () => {
+    try {
+      const base = `https://www.gstatic.com/firebasejs/${V}/`;
+      const [{ initializeApp }, fs, au] = await Promise.all([
+        import(base + 'firebase-app.js'), import(base + 'firebase-firestore.js'), import(base + 'firebase-auth.js'),
+      ]);
+      const fapp = initializeApp(firebaseConfig);
+      const db = fs.getFirestore(fapp);
+      const auth = au.getAuth(fapp);
+      return { db, auth, fs, au };
+    } catch (e) {
+      console.warn('Firebase недоступен', e);
+      return null;
+    }
+  })();
+  return fbPromise;
+}
+
+async function startData() {
+  const fb = await firebase();
+  if (!fb) return;
+  state.fb = fb;
+  const { fs, db, au, auth } = fb;
+  fs.onSnapshot(fs.collection(db, 'projects'), snap => {
+    state.remote = new Map(snap.docs.map(d => [d.id, d.data()]));
+    render();
+    loadLikes();
+  }, e => console.warn('projects', e));
+  au.onAuthStateChanged(auth, async user => {
+    state.user = user;
+    state.myLikes.clear();
+    renderAccount();
+    if (user) await loadMyLikes();
+    render();
+  });
+}
+
+async function loadLikes() {
+  const { fs, db } = state.fb || {};
+  if (!fs) return;
+  await Promise.all(projects({ withHidden: true }).map(async p => {
+    try {
+      const c = await fs.getCountFromServer(fs.collection(db, 'projects', p.id, 'likes'));
+      state.likes.set(p.id, c.data().count);
+    } catch { /* нет доступа или сети */ }
+  }));
+  document.querySelectorAll('[data-likes]').forEach(el => { el.textContent = state.likes.get(el.dataset.likes) ?? 0; });
+}
+async function loadMyLikes() {
+  const { fs, db } = state.fb;
+  await Promise.all(projects().map(async p => {
+    try {
+      const s = await fs.getDoc(fs.doc(db, 'projects', p.id, 'likes', state.user.uid));
+      if (s.exists()) state.myLikes.add(p.id);
+    } catch { }
+  }));
+}
+async function toggleLike(id) {
+  if (!state.user) return openAuth('login', 'Войдите, чтобы ставить лайки');
+  const { fs, db } = state.fb;
+  const ref = fs.doc(db, 'projects', id, 'likes', state.user.uid);
+  const on = state.myLikes.has(id);
+  // если проект только в стартовом списке — создаём его в базе, чтобы лайкам было куда лечь
+  try {
+    if (on) { await fs.deleteDoc(ref); state.myLikes.delete(id); state.likes.set(id, Math.max(0, (state.likes.get(id) || 1) - 1)); }
+    else { await fs.setDoc(ref, { at: fs.serverTimestamp() }); state.myLikes.add(id); state.likes.set(id, (state.likes.get(id) || 0) + 1); }
+    render();
+  } catch (e) { toast('Не получилось: ' + e.code); }
+}
+
+// ---------- шапка ----------
+function renderTheme() {
+  const t = document.documentElement.dataset.theme;
+  $('#themeBtn').textContent = t === 'dark' ? '☀️' : '🌙';
+}
+$('#themeBtn').onclick = () => {
+  const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem('theme', t);
+  renderTheme();
+};
+$('#addBtn').onclick = () => openEditor();
+
+function renderAccount() {
+  const box = $('#account');
+  $('#addBtn').hidden = !isOwner();
+  if (!state.user) {
+    box.innerHTML = `<button class="btn small" id="loginBtn">Войти</button>`;
+    $('#loginBtn').onclick = () => openAuth('login');
+    return;
+  }
+  const name = state.user.displayName || state.user.email || 'Аккаунт';
+  box.innerHTML = `<button class="avatar cookie" id="avatarBtn" title="${esc(name)}" aria-label="Меню аккаунта">${esc(name[0].toUpperCase())}</button>`;
+  $('#avatarBtn').onclick = e => { e.stopPropagation(); toggleMenu(); };
+}
+function toggleMenu() {
+  const old = $('.menu');
+  if (old) return old.remove();
+  const name = state.user.displayName || 'Без имени';
+  const m = document.createElement('div');
+  m.className = 'menu';
+  m.innerHTML = `
+    <div class="who"><b>${esc(name)}</b><small>${esc(state.user.email || '')}</small>${isOwner() ? '<br><span class="status release">владелец</span>' : ''}</div>
+    ${isOwner() ? '<button data-a="add">＋ Новый проект</button>' : ''}
+    <button data-a="name">Сменить имя</button>
+    <button data-a="out">Выйти</button>`;
+  document.body.append(m);
+  m.onclick = async e => {
+    const a = e.target.closest('button')?.dataset.a;
+    m.remove();
+    if (a === 'add') openEditor();
+    if (a === 'out') { await state.fb.au.signOut(state.fb.auth); toast('Вы вышли'); }
+    if (a === 'name') {
+      const n = prompt('Ваше имя', state.user.displayName || '');
+      if (n != null) { await state.fb.au.updateProfile(state.user, { displayName: n.trim().slice(0, 60) }); renderAccount(); toast('Имя сохранено'); }
+    }
+  };
+}
+document.addEventListener('click', e => { if (!e.target.closest('.menu')) $('.menu')?.remove(); });
+
+// ---------- главная ----------
+function renderHome() {
+  const all = projects({ withHidden: isOwner() });
+  const f = state.filter;
+  const q = f.q.trim().toLowerCase();
+  const list = all.filter(p =>
+    (f.cat === 'all' || p.category === f.cat) &&
+    (f.status === 'all' || p.status === f.status) &&
+    (!q || [p.title, p.tagline, ...(p.tags || []), ...(p.platforms || [])].join(' ').toLowerCase().includes(q)));
+  const cats = Object.entries(CATEGORIES).filter(([k]) => all.some(p => p.category === k));
+  const sts = Object.entries(STATUSES).filter(([k]) => all.some(p => p.status === k));
+  const icons = all.filter(p => p.icon).slice(0, 4);
+  const pos = [
+    { s: 58, x: 4, y: 8, c: '#d0bcff' }, { s: 40, x: 56, y: 2, c: '#ffb3cf' },
+    { s: 42, x: 52, y: 52, c: '#a6e3ff' }, { s: 34, x: 10, y: 64, c: '#ffd8a8' },
+  ];
+
+  app.innerHTML = `
+    <section class="hero">
+      <div>
+        <h1>Делаю <span class="grad">красивые</span> приложения и моды</h1>
+        <p>Привет! Я keysliong. Здесь собраны мои проекты: приложения в стиле Material You, утилиты для Windows и моды для Minecraft. Жми на любой — там скриншоты, описание и ссылки на скачивание.</p>
+        <div class="hero-stats">
+          <div class="stat"><b>${all.filter(p => !p.hidden).length}</b><span>${plural(all.length, 'проект', 'проекта', 'проектов')}</span></div>
+          <div class="stat"><b>${all.filter(p => p.status === 'release' && !p.hidden).length}</b><span>в релизе</span></div>
+          <div class="stat"><b>${new Set(all.flatMap(p => p.platforms || [])).size}</b><span>платформ</span></div>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        ${icons.map((p, i) => `<a class="orb cookie" href="#/p/${esc(p.id)}" tabindex="-1" style="width:${pos[i].s}%;height:${pos[i].s}%;left:${pos[i].x}%;top:${pos[i].y}%;background:${validColor(p.accent || pos[i].c)};animation-duration:${30 + i * 9}s"><img src="${esc(safeUrl(p.icon))}" alt="" style="animation-duration:${30 + i * 9}s"></a>`).join('')}
+      </div>
+    </section>
+
+    <div class="toolbar">
+      <div class="chips" role="group" aria-label="Категория">
+        <button class="chip ${f.cat === 'all' ? 'on' : ''}" data-cat="all">Все</button>
+        ${cats.map(([k, v]) => `<button class="chip ${f.cat === k ? 'on' : ''}" data-cat="${k}">${v}</button>`).join('')}
+      </div>
+      <label class="search"><span aria-hidden="true">🔍</span><input id="q" type="search" placeholder="Поиск по проектам и тегам" value="${esc(f.q)}"></label>
+    </div>
+    <div class="chips" role="group" aria-label="Стадия" style="margin:-8px 0 26px">
+      <button class="chip ${f.status === 'all' ? 'on' : ''}" data-st="all">Любая стадия</button>
+      ${sts.map(([k, v]) => `<button class="chip ${f.status === k ? 'on' : ''}" data-st="${k}">${v.label}</button>`).join('')}
+    </div>
+
+    ${list.length ? `<div class="grid">${list.map(card).join('')}</div>` : `<p class="empty">Ничего не нашлось 🍪</p>`}
+  `;
+  app.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { f.cat = b.dataset.cat; renderHome(); });
+  app.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { f.status = b.dataset.st; renderHome(); });
+  const qi = $('#q');
+  qi.oninput = () => { f.q = qi.value; const pos = qi.selectionStart; renderHome(); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); };
+  hydrateShots(app);
+}
+
+function card(p, i) {
+  const cover = p.shots?.[0];
+  const accent = validColor(p.accent);
+  const coverHtml = cover
+    ? shotImg(cover, 'class="shot" loading="lazy"')
+    : (safeUrl(p.icon) ? `<img class="big-icon" src="${esc(safeUrl(p.icon))}" alt="">` : `<span class="big-emoji">${esc(p.emoji || '✨')}</span>`);
+  return `
+    <a class="card" href="#/p/${esc(p.id)}" style="--accent:${accent};animation-delay:${Math.min(i, 8) * 60}ms">
+      <div class="card-cover">${coverHtml}${statusHtml(p.status)}${p.hidden ? '<span class="hidden-badge">скрыт</span>' : ''}</div>
+      <div class="card-body">
+        <div class="card-head">${iconHtml(p)}<div><h3>${esc(p.title)}</h3><small style="color:var(--muted)">${esc(CATEGORIES[p.category] || '')}${p.version ? ' · v' + esc(p.version) : ''}</small></div></div>
+        <p>${esc(p.tagline)}</p>
+        <div class="card-foot">
+          <div class="tags">${(p.tags || []).slice(0, 3).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+          <span class="likes" title="Лайки">${state.myLikes.has(p.id) ? '💜' : '🤍'} <span data-likes="${esc(p.id)}">${state.likes.get(p.id) ?? 0}</span></span>
+        </div>
+      </div>
+    </a>`;
+}
+
+// ---------- страница проекта ----------
+function renderProject(id) {
+  const p = getProject(id);
+  if (!p) {
+    app.innerHTML = state.fb ? `<a class="back" href="#/">← Все проекты</a><p class="empty">Проект не найден 🍪</p>` : `<div class="skeleton" style="margin-top:40px"></div>`;
+    return;
+  }
+  document.title = `${p.title} — keysliong`;
+  const accent = validColor(p.accent);
+  const links = (p.links || []).filter(l => safeUrl(l.url));
+  const primary = links.find(l => l.primary) || null;
+  const shots = p.shots || [];
+  const liked = state.myLikes.has(p.id);
+
+  app.innerHTML = `
+    <div style="--accent:${accent}">
+      <a class="back" href="#/">← Все проекты</a>
+      <section class="p-hero">
+        ${iconHtml(p, 'p-icon cookie')}
+        <div>
+          <div class="p-meta">${statusHtml(p.status)}${p.version ? `<span class="tag">v${esc(p.version)}</span>` : ''}<span class="tag">${esc(CATEGORIES[p.category] || '')}</span>${p.hidden ? '<span class="tag">скрыт от всех</span>' : ''}</div>
+          <h1>${esc(p.title)}</h1>
+          <p class="tagline">${esc(p.tagline)}</p>
+          <div class="p-actions">
+            ${primary ? `<a class="btn" href="${esc(safeUrl(primary.url))}" target="_blank" rel="noopener">⬇ ${esc(primary.label)}</a>` : ''}
+            <button class="btn ${liked ? 'like-btn on' : 'tonal like-btn'}" id="likeBtn"><span class="heart">${liked ? '💜' : '🤍'}</span> <span data-likes="${esc(p.id)}">${state.likes.get(p.id) ?? 0}</span></button>
+            <button class="btn outline" id="shareBtn">Поделиться</button>
+            ${isOwner() ? `<button class="btn outline" id="editBtn">✎ Изменить</button>` : ''}
+          </div>
+        </div>
+      </section>
+
+      ${shots.length ? `<div class="gallery ${shots.length === 1 ? 'single' : ''}">${shots.map((s, i) => `<button data-i="${i}" aria-label="Открыть скриншот ${i + 1}">${shotImg(s, 'loading="lazy"')}</button>`).join('')}</div>` : ''}
+
+      <div class="p-body">
+        <article class="prose">${md(p.description) || '<p>Описание скоро появится.</p>'}</article>
+        <aside class="side">
+          ${links.length ? `<div class="side-card"><h4>Ссылки</h4><div class="links-list">${links.map(l => `<a class="btn ${l === primary ? '' : 'outline'} small" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener"><span>${esc(l.label)}</span><span>↗</span></a>`).join('')}</div></div>` : ''}
+          ${p.platforms?.length ? `<div class="side-card"><h4>Платформы</h4><div class="tags">${p.platforms.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div></div>` : ''}
+          ${p.tags?.length ? `<div class="side-card"><h4>Теги</h4><div class="tags">${p.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div></div>` : ''}
+          <div class="side-card"><h4>Стадия</h4>${statusHtml(p.status)}<p style="margin:8px 0 0;color:var(--muted);font-size:14px">${esc(STATUSES[p.status]?.hint || '')}</p></div>
+        </aside>
+      </div>
+    </div>`;
+
+  $('#likeBtn').onclick = () => toggleLike(p.id);
+  $('#shareBtn').onclick = async () => {
+    const url = location.href;
+    if (navigator.share) { try { await navigator.share({ title: p.title, text: p.tagline, url }); return; } catch { } }
+    await navigator.clipboard.writeText(url); toast('Ссылка скопирована');
+  };
+  if ($('#editBtn')) $('#editBtn').onclick = () => openEditor(p);
+  app.querySelectorAll('.gallery button').forEach(b => b.onclick = () => openLightbox(shots, +b.dataset.i));
+  hydrateShots(app);
+}
+
+// ---------- лайтбокс ----------
+function openLightbox(list, i) {
+  const lb = $('#lightbox');
+  const show = async () => {
+    lb.innerHTML = `
+      <img alt="Скриншот ${i + 1}">
+      <button class="icon-btn lb-close" aria-label="Закрыть">✕</button>
+      ${list.length > 1 ? `<button class="icon-btn lb-prev" aria-label="Назад">‹</button><button class="icon-btn lb-next" aria-label="Вперёд">›</button><span class="lb-count">${i + 1} / ${list.length}</span>` : ''}`;
+    lb.querySelector('img').src = await resolveShot(list[i]);
+  };
+  const close = () => { lb.hidden = true; document.removeEventListener('keydown', key); };
+  const go = d => { i = (i + d + list.length) % list.length; show(); };
+  const key = e => { if (e.key === 'Escape') close(); if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); };
+  lb.onclick = e => {
+    if (e.target.closest('.lb-prev')) return go(-1);
+    if (e.target.closest('.lb-next')) return go(1);
+    if (e.target.tagName !== 'IMG') close();
+  };
+  document.addEventListener('keydown', key);
+  lb.hidden = false;
+  show();
+}
+
+// ---------- вход и регистрация ----------
+async function openAuth(mode = 'login', note = '') {
+  const fb = await firebase();
+  if (!fb) return toast('Нет связи с сервером аккаунтов');
+  const { au, auth } = fb;
+  modal.className = '';
+  const draw = () => {
+    modal.innerHTML = `
+      <form method="dialog" class="m-wrap">
+        <div class="m-head"><h2>${mode === 'reset' ? 'Сброс пароля' : 'Аккаунт'}</h2><button type="button" class="icon-btn" data-close aria-label="Закрыть">✕</button></div>
+        <div class="m-body">
+          ${note ? `<p style="margin:0;color:var(--muted)">${esc(note)}</p>` : ''}
+          ${mode !== 'reset' ? `<div class="tabs"><button type="button" data-m="login" class="${mode === 'login' ? 'on' : ''}">Вход</button><button type="button" data-m="register" class="${mode === 'register' ? 'on' : ''}">Регистрация</button></div>` : ''}
+          ${mode === 'register' ? `<label class="field"><span>Имя</span><input name="name" maxlength="60" autocomplete="nickname" required></label>` : ''}
+          <label class="field"><span>Почта</span><input name="email" type="email" autocomplete="email" required></label>
+          ${mode !== 'reset' ? `<label class="field"><span>Пароль</span><input name="pass" type="password" minlength="6" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" required>${mode === 'register' ? '<small>Не меньше 6 символов</small>' : ''}</label>` : ''}
+          <div class="error" id="authErr"></div>
+          <div class="m-foot">
+            ${mode === 'login' ? `<button type="button" class="btn outline small" data-m="reset">Забыли пароль?</button>` : ''}
+            ${mode === 'reset' ? `<button type="button" class="btn outline small" data-m="login">Назад</button>` : ''}
+            <button class="btn" type="submit">${mode === 'login' ? 'Войти' : mode === 'register' ? 'Создать аккаунт' : 'Отправить письмо'}</button>
+          </div>
+        </div>
+      </form>`;
+    modal.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; draw(); });
+    modal.querySelector('[data-close]').onclick = () => modal.close();
+    modal.querySelector('form').onsubmit = async e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const btn = e.target.querySelector('[type=submit]');
+      btn.disabled = true;
+      try {
+        if (mode === 'login') await au.signInWithEmailAndPassword(auth, fd.get('email'), fd.get('pass'));
+        if (mode === 'register') {
+          const c = await au.createUserWithEmailAndPassword(auth, fd.get('email'), fd.get('pass'));
+          await au.updateProfile(c.user, { displayName: String(fd.get('name')).trim() });
+          renderAccount();
+        }
+        if (mode === 'reset') { await au.sendPasswordResetEmail(auth, fd.get('email')); toast('Письмо отправлено'); }
+        modal.close();
+        if (mode !== 'reset') toast(mode === 'login' ? 'С возвращением!' : 'Аккаунт создан 🍪');
+      } catch (err) {
+        $('#authErr').textContent = authError(err.code);
+        btn.disabled = false;
+      }
+    };
+  };
+  draw();
+  modal.showModal();
+}
+function authError(code) {
+  return ({
+    'auth/invalid-credential': 'Неверная почта или пароль',
+    'auth/wrong-password': 'Неверный пароль',
+    'auth/user-not-found': 'Такого аккаунта нет',
+    'auth/email-already-in-use': 'Эта почта уже зарегистрирована',
+    'auth/weak-password': 'Слишком простой пароль',
+    'auth/invalid-email': 'Неправильная почта',
+    'auth/too-many-requests': 'Слишком много попыток, подождите немного',
+    'auth/network-request-failed': 'Нет интернета',
+  })[code] || 'Ошибка: ' + code;
+}
+
+// ---------- редактор проекта (только владелец) ----------
+function compress(file, max, quality = 0.82) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      let q = quality, url = c.toDataURL('image/webp', q);
+      while (url.length > 850_000 && q > 0.4) { q -= 0.1; url = c.toDataURL('image/webp', q); }
+      URL.revokeObjectURL(img.src);
+      url.length > 900_000 ? rej(new Error('Картинка слишком большая')) : res(url);
+    };
+    img.onerror = () => rej(new Error('Не удалось прочитать картинку'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+const slug = s => s.toLowerCase().replace(/ё/g, 'е').replace(/[а-я]/g, ch => ({ а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' }[ch])).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
+
+function openEditor(p = null) {
+  if (!isOwner()) return;
+  const isNew = !p;
+  const d = p ? structuredClone({ ...p, createdAt: undefined, updatedAt: undefined }) : { category: 'app', status: 'wip', accent: '#d0bcff', shots: [], links: [], tags: [], platforms: [], order: projects({ withHidden: true }).length + 1 };
+  let shots = [...(d.shots || [])];
+  let icon = d.icon || '';
+  modal.className = 'wide';
+  modal.innerHTML = `
+    <form class="m-wrap" id="ed">
+      <div class="m-head"><h2>${isNew ? 'Новый проект' : 'Изменить: ' + esc(d.title)}</h2><button type="button" class="icon-btn" data-close aria-label="Закрыть">✕</button></div>
+      <div class="m-body">
+        <div class="row">
+          <label class="field"><span>Название</span><input name="title" required maxlength="80" value="${esc(d.title)}"></label>
+          <label class="field"><span>Адрес страницы</span><input name="id" required pattern="[a-z0-9-]{2,48}" value="${esc(d.id)}" ${isNew ? '' : 'disabled'}><small>латиница, цифры и «-»: keysliong.github.io/#/p/<b>адрес</b></small></label>
+        </div>
+        <label class="field"><span>Коротко, одной строкой</span><input name="tagline" maxlength="140" value="${esc(d.tagline)}"></label>
+        <div class="field"><span>Стадия</span>
+          <div class="status-pick">${Object.entries(STATUSES).map(([k, v]) => `<label><input type="radio" name="status" value="${k}" ${d.status === k ? 'checked' : ''}>${statusHtml(k)}</label>`).join('')}</div>
+        </div>
+        <div class="row3">
+          <label class="field"><span>Категория</span><select name="category">${Object.entries(CATEGORIES).map(([k, v]) => `<option value="${k}" ${d.category === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+          <label class="field"><span>Версия</span><input name="version" maxlength="20" value="${esc(d.version)}" placeholder="1.0.0"></label>
+          <label class="field"><span>Цвет</span><input name="accent" type="color" value="${validColor(d.accent)}" style="height:48px;padding:4px"></label>
+        </div>
+        <div class="row">
+          <label class="field"><span>Теги</span><input name="tags" value="${esc((d.tags || []).join(', '))}" placeholder="Rust, Minecraft, Мод"><small>через запятую</small></label>
+          <label class="field"><span>Платформы</span><input name="platforms" value="${esc((d.platforms || []).join(', '))}" placeholder="Windows, Android"><small>через запятую</small></label>
+        </div>
+        <label class="field"><span>Описание</span><textarea name="description" rows="10" maxlength="20000">${esc(d.description)}</textarea><small>Первый абзац — крупно. «## Заголовок», «- пункт списка», **жирный**, *курсив*, [текст](ссылка)</small></label>
+        <label class="field"><span>Ссылки</span><textarea name="links" rows="3" placeholder="Скачать для Windows | https://...&#10;GitHub | https://github.com/...">${esc((d.links || []).map(l => `${l.label} | ${l.url}`).join('\n'))}</textarea><small>Каждая с новой строки: «Название | адрес». Первая станет большой кнопкой «Скачать».</small></label>
+        <div class="field"><span>Иконка</span>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+            <div id="icPrev">${iconHtml({ icon, emoji: d.emoji })}</div>
+            <label class="btn tonal small">Загрузить<input type="file" accept="image/*" id="icFile" hidden></label>
+            <input name="emoji" maxlength="4" value="${esc(d.emoji)}" placeholder="или эмодзи" style="width:120px;padding:9px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface-2)">
+            <button type="button" class="btn outline small" id="icDel">Убрать картинку</button>
+          </div>
+        </div>
+        <div class="field"><span>Скриншоты</span>
+          <div class="shot-list" id="shots"></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
+            <label class="btn tonal small">＋ Загрузить файлы<input type="file" accept="image/*" multiple id="shFile" hidden></label>
+            <button type="button" class="btn outline small" id="shUrl">＋ По ссылке</button>
+          </div>
+          <small>Картинки сжимаются автоматически. Первая станет обложкой карточки.</small>
+        </div>
+        <div class="row">
+          <label class="field"><span>Порядок на главной</span><input name="order" type="number" value="${esc(d.order ?? 99)}"></label>
+          <label class="check" style="align-self:end;padding-bottom:12px"><input type="checkbox" name="hidden" ${d.hidden ? 'checked' : ''}> Скрыть от всех (черновик)</label>
+        </div>
+        <div class="error" id="edErr"></div>
+        <div class="m-foot">
+          ${isNew ? '' : '<button type="button" class="btn danger" id="delBtn" style="margin-right:auto">Удалить</button>'}
+          <button type="button" class="btn outline" data-close>Отмена</button>
+          <button class="btn" type="submit">${isNew ? 'Опубликовать' : 'Сохранить'}</button>
+        </div>
+      </div>
+    </form>`;
+  const f = $('#ed');
+  const err = $('#edErr');
+  modal.querySelectorAll('[data-close]').forEach(b => b.onclick = () => modal.close());
+  if (isNew) f.title.oninput = () => { if (!f.id.dataset.touched) f.id.value = slug(f.title.value); };
+  if (isNew) f.id.oninput = () => { f.id.dataset.touched = '1'; };
+
+  const drawShots = () => {
+    const box = $('#shots');
+    box.innerHTML = shots.map((s, i) => `<div class="shot-item">${shotImg(s)}${i ? `<button type="button" class="mv" data-mv="${i}" title="Сделать первым">★</button>` : ''}<button type="button" data-rm="${i}" title="Убрать">✕</button></div>`).join('') || '<small style="color:var(--muted)">Пока нет скриншотов</small>';
+    box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { shots.splice(+b.dataset.rm, 1); drawShots(); });
+    box.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const [x] = shots.splice(+b.dataset.mv, 1); shots.unshift(x); drawShots(); });
+    hydrateShots(box);
+  };
+  drawShots();
+
+  $('#icFile').onchange = async e => {
+    try { icon = await compress(e.target.files[0], 256, 0.9); $('#icPrev').innerHTML = iconHtml({ icon }); } catch (x) { err.textContent = x.message; }
+  };
+  $('#icDel').onclick = () => { icon = ''; $('#icPrev').innerHTML = iconHtml({ emoji: f.emoji.value }); };
+  $('#shUrl').onclick = () => {
+    const u = prompt('Ссылка на картинку (https://...)');
+    if (u && safeUrl(u)) { shots.push(u.trim()); drawShots(); }
+  };
+  $('#shFile').onchange = async e => {
+    const { fs, db } = state.fb;
+    err.textContent = 'Загружаю…';
+    for (const file of e.target.files) {
+      try {
+        const data = await compress(file, 1600);
+        const ref = await fs.addDoc(fs.collection(db, 'shots'), { data, at: fs.serverTimestamp() });
+        state.shotCache.set(ref.id, Promise.resolve(data));
+        shots.push('shot:' + ref.id);
+        drawShots();
+      } catch (x) { err.textContent = x.message; return; }
+    }
+    err.textContent = '';
+    e.target.value = '';
+  };
+
+  if ($('#delBtn')) $('#delBtn').onclick = async () => {
+    if (!confirm(`Удалить «${d.title}» с сайта? Это нельзя отменить.`)) return;
+    const { fs, db } = state.fb;
+    try {
+      if (p.seed) await fs.setDoc(fs.doc(db, 'projects', p.id), { deleted: true, updatedAt: fs.serverTimestamp() });
+      else await fs.deleteDoc(fs.doc(db, 'projects', p.id));
+      modal.close(); location.hash = '#/'; toast('Проект удалён');
+    } catch (x) { err.textContent = 'Не удалось: ' + x.code; }
+  };
+
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const id = isNew ? f.id.value.trim() : d.id;
+    if (isNew && projects({ withHidden: true }).some(x => x.id === id)) { err.textContent = 'Такой адрес уже занят'; return; }
+    const list = s => s.split(',').map(x => x.trim()).filter(Boolean).slice(0, 20);
+    const links = f.links.value.split('\n').map(l => l.split('|')).filter(a => a.length >= 2)
+      .map(([label, ...u], i) => ({ label: label.trim().slice(0, 60), url: u.join('|').trim(), primary: i === 0 }))
+      .filter(l => l.label && /^https?:\/\//.test(l.url)).slice(0, 12);
+    const data = {
+      title: f.title.value.trim(), tagline: f.tagline.value.trim(),
+      status: f.status.value || 'wip', category: f.category.value, version: f.version.value.trim(),
+      accent: f.accent.value, tags: list(f.tags.value), platforms: list(f.platforms.value),
+      description: f.description.value, links, icon, emoji: f.emoji.value.trim(), shots,
+      order: Number(f.order.value) || 0, hidden: f.hidden.checked, deleted: false,
+      updatedAt: state.fb.fs.serverTimestamp(),
+    };
+    if (isNew || !state.remote.has(id)) data.createdAt = state.fb.fs.serverTimestamp();
+    const btn = f.querySelector('[type=submit]');
+    btn.disabled = true;
+    try {
+      await state.fb.fs.setDoc(state.fb.fs.doc(state.fb.db, 'projects', id), data);
+      modal.close();
+      toast(isNew ? 'Проект опубликован 🎉' : 'Сохранено');
+      location.hash = '#/p/' + id;
+    } catch (x) { err.textContent = 'Не удалось сохранить: ' + (x.code || x.message); btn.disabled = false; }
+  };
+  modal.showModal();
+}
+
+// ---------- роутер ----------
+function render() {
+  const h = location.hash.replace(/^#\/?/, '');
+  const m = h.match(/^p\/([\w-]+)/);
+  if (m) renderProject(m[1]);
+  else { document.title = 'keysliong — проекты'; renderHome(); }
+}
+let lastRoute = '';
+window.addEventListener('hashchange', () => {
+  render();
+  if (location.hash !== lastRoute) { scrollTo({ top: 0, behavior: 'instant' }); lastRoute = location.hash; }
+});
+lastRoute = location.hash;
+
+$('#year').textContent = new Date().getFullYear();
+renderTheme();
+renderAccount();
+render();
+startData();
