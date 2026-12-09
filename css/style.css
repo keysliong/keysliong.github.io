@@ -329,3 +329,10 @@ dialog::backdrop { background: rgba(10, 6, 18, .55); backdrop-filter: blur(6px);
 .verify-bar .ic { color: #e0a100; }
 .sent { text-align: center; display: grid; gap: 10px; justify-items: center; }
 .sent .ic { width: 56px; height: 56px; color: var(--accent-strong); }
+
+.pass-wrap { position: relative; display: block; }
+.pass-wrap input { padding-right: 48px; }
+.pass-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
+.pass-eye:hover { background: var(--surface-3); color: var(--text); }
+.pass-eye .ic { width: 20px; height: 20px; }
+.vibe { font-weight: 800; color: var(--text); letter-spacing: .02em; }

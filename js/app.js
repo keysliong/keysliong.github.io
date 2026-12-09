@@ -202,7 +202,7 @@ function renderVerify() {
   bar.onclick = async e => {
     const v = e.target.closest('[data-v]')?.dataset.v;
     if (v === 'send') {
-      try { await state.fb.au.sendEmailVerification(state.user); toast('Письмо отправлено ещё раз'); }
+      try { await state.fb.au.sendEmailVerification(state.user, linkSettings('verify')); toast('Письмо отправлено ещё раз'); }
       catch (x) { toast(authError(x.code)); }
     }
     if (v === 'check') {
@@ -416,75 +416,169 @@ function openLightbox(list, i) {
 }
 
 // ---------- вход и регистрация ----------
-async function openAuth(mode = 'login', note = '') {
+// Куда вернуть человека после ссылки из письма (страница Firebase покажет кнопку «Продолжить»)
+const SITE_URL = 'https://keysliong.github.io/';
+const linkSettings = from => ({ url: `${SITE_URL}?from=${from}` });
+
+const passField = (name, label, auto, hint = '') => `
+  <label class="field"><span>${label}</span>
+    <span class="pass-wrap"><input name="${name}" type="password" minlength="6" autocomplete="${auto}" required>
+    <button type="button" class="pass-eye" data-eye aria-label="Показать пароль">${icon('eye')}</button></span>
+    ${hint ? `<small>${hint}</small>` : ''}</label>`;
+
+function sentScreen(title, html, extra = '') {
+  modal.className = '';
+  modal.innerHTML = `<div class="m-body sent" style="padding:32px 26px">
+    ${icon('mail')}
+    <h2 style="margin:0;font-family:var(--display);font-size:22px">${title}</h2>
+    <p style="margin:0;color:var(--muted)">${html}</p>
+    ${extra}
+    <button class="btn" data-close>Понятно</button></div>`;
+  modal.querySelector('[data-close]').onclick = () => modal.close();
+  if (!modal.open) modal.showModal();
+}
+
+async function openAuth(mode = 'login', note = '', opts = {}) {
   const fb = await firebase();
   if (!fb) return toast('Нет связи с сервером аккаунтов');
   const { au, auth } = fb;
+  let email = opts.email || '';
   modal.className = '';
+  const titles = { login: 'Аккаунт', register: 'Аккаунт', reset: 'Сброс пароля', newpass: 'Новый пароль' };
+  const submits = { login: 'Войти', register: 'Создать аккаунт', reset: 'Отправить письмо', newpass: 'Сохранить пароль' };
   const draw = () => {
     modal.innerHTML = `
-      <form method="dialog" class="m-wrap">
-        <div class="m-head"><h2>${mode === 'reset' ? 'Сброс пароля' : 'Аккаунт'}</h2><button type="button" class="icon-btn" data-close aria-label="Закрыть">${icon('close')}</button></div>
+      <form class="m-wrap" novalidate>
+        <div class="m-head"><h2>${titles[mode]}</h2><button type="button" class="icon-btn" data-close aria-label="Закрыть">${icon('close')}</button></div>
         <div class="m-body">
           ${note ? `<p style="margin:0;color:var(--muted)">${esc(note)}</p>` : ''}
-          ${mode !== 'reset' ? `<div class="tabs"><button type="button" data-m="login" class="${mode === 'login' ? 'on' : ''}">Вход</button><button type="button" data-m="register" class="${mode === 'register' ? 'on' : ''}">Регистрация</button></div>` : ''}
+          ${mode === 'login' || mode === 'register' ? `<div class="tabs"><button type="button" data-m="login" class="${mode === 'login' ? 'on' : ''}">Вход</button><button type="button" data-m="register" class="${mode === 'register' ? 'on' : ''}">Регистрация</button></div>` : ''}
+          ${mode === 'reset' ? `<p style="margin:0;color:var(--muted)">Введите почту аккаунта — пришлём ссылку, по которой можно задать новый пароль.</p>` : ''}
           ${mode === 'register' ? `<label class="field"><span>Имя</span><input name="name" maxlength="60" autocomplete="nickname" required></label>` : ''}
-          <label class="field"><span>Почта</span><input name="email" type="email" autocomplete="email" required></label>
-          ${mode !== 'reset' ? `<label class="field"><span>Пароль</span><input name="pass" type="password" minlength="6" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" required>${mode === 'register' ? '<small>Не меньше 6 символов</small>' : ''}</label>` : ''}
-          <div class="error" id="authErr"></div>
+          ${mode === 'newpass'
+            ? `<p style="margin:0;color:var(--muted)">Аккаунт: <b>${esc(email)}</b></p>`
+            : `<label class="field"><span>Почта</span><input name="email" type="email" autocomplete="email" required value="${esc(email)}"></label>`}
+          ${mode === 'login' ? passField('pass', 'Пароль', 'current-password') : ''}
+          ${mode === 'register' || mode === 'newpass' ? passField('pass', mode === 'newpass' ? 'Новый пароль' : 'Пароль', 'new-password', 'Не меньше 6 символов') + passField('pass2', 'Повторите пароль', 'new-password') : ''}
+          <div class="error" id="authErr" role="alert"></div>
           <div class="m-foot">
             ${mode === 'login' ? `<button type="button" class="btn outline small" data-m="reset">Забыли пароль?</button>` : ''}
-            ${mode === 'reset' ? `<button type="button" class="btn outline small" data-m="login">Назад</button>` : ''}
-            <button class="btn" type="submit">${mode === 'login' ? 'Войти' : mode === 'register' ? 'Создать аккаунт' : 'Отправить письмо'}</button>
+            ${mode === 'reset' ? `<button type="button" class="btn outline small" data-m="login">${icon('back')} Назад</button>` : ''}
+            <button class="btn" type="submit">${submits[mode]}</button>
           </div>
         </div>
       </form>`;
-    modal.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; draw(); });
+    const form = modal.querySelector('form');
+    const err = $('#authErr');
+    modal.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { email = form.email?.value.trim() || email; mode = b.dataset.m; note = ''; draw(); });
     modal.querySelector('[data-close]').onclick = () => modal.close();
-    modal.querySelector('form').onsubmit = async e => {
+    modal.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => {
+      const inp = b.previousElementSibling, show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      b.innerHTML = icon(show ? 'eyeOff' : 'eye');
+      b.setAttribute('aria-label', show ? 'Скрыть пароль' : 'Показать пароль');
+    });
+    [...form.querySelectorAll('input')].find(i => !i.value)?.focus();
+
+    form.onsubmit = async e => {
       e.preventDefault();
-      const fd = new FormData(e.target);
-      const btn = e.target.querySelector('[type=submit]');
+      err.textContent = '';
+      const v = n => (form[n]?.value || '').trim();
+      if (form.email) email = v('email');
+      // проверки до запроса к серверу
+      if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return void (err.textContent = 'Проверьте почту — похоже, в ней ошибка');
+      if (mode === 'register' && !v('name')) return void (err.textContent = 'Введите имя');
+      if (form.pass && form.pass.value.length < 6) return void (err.textContent = 'Пароль должен быть не короче 6 символов');
+      if (form.pass2 && form.pass.value !== form.pass2.value) return void (err.textContent = 'Пароли не совпадают');
+      const btn = form.querySelector('[type=submit]');
       btn.disabled = true;
       try {
-        if (mode === 'login') await au.signInWithEmailAndPassword(auth, fd.get('email'), fd.get('pass'));
+        if (mode === 'login') {
+          await au.signInWithEmailAndPassword(auth, email, form.pass.value);
+          modal.close(); toast('С возвращением!');
+        }
         if (mode === 'register') {
-          const c = await au.createUserWithEmailAndPassword(auth, fd.get('email'), fd.get('pass'));
-          await au.updateProfile(c.user, { displayName: String(fd.get('name')).trim() });
-          await au.sendEmailVerification(c.user);
+          const c = await au.createUserWithEmailAndPassword(auth, email, form.pass.value);
+          await au.updateProfile(c.user, { displayName: v('name') });
+          await au.sendEmailVerification(c.user, linkSettings('verify'));
           state.user = c.user;
           renderAccount();
-          modal.innerHTML = `<div class="m-body sent" style="padding:32px 26px">
-            ${icon('mail')}
-            <h2 style="margin:0;font-family:var(--display);font-size:22px">Проверьте почту</h2>
-            <p style="margin:0;color:var(--muted)">Мы отправили письмо на <b>${esc(c.user.email)}</b>. Откройте его и нажмите на ссылку, чтобы подтвердить аккаунт. Если письма нет — загляните в «Спам».</p>
-            <button class="btn" data-close>Понятно</button></div>`;
-          modal.querySelector('[data-close]').onclick = () => modal.close();
-          return;
+          sentScreen('Проверьте почту', `Мы отправили письмо на <b>${esc(email)}</b>. Нажмите в нём на ссылку, чтобы подтвердить аккаунт. Если письма нет — загляните в «Спам».`);
         }
-        if (mode === 'reset') { await au.sendPasswordResetEmail(auth, fd.get('email')); toast('Письмо отправлено'); }
-        modal.close();
-        if (mode !== 'reset') toast(mode === 'login' ? 'С возвращением!' : 'Аккаунт создан');
-      } catch (err) {
-        $('#authErr').textContent = authError(err.code);
+        if (mode === 'reset') {
+          await au.sendPasswordResetEmail(auth, email, linkSettings('reset'));
+          sentScreen('Письмо отправлено', `Если аккаунт с почтой <b>${esc(email)}</b> есть, в нём будет ссылка для нового пароля. Ссылка действует 1 час. Не пришло — проверьте «Спам».`);
+        }
+        if (mode === 'newpass') {
+          await au.confirmPasswordReset(auth, opts.code, form.pass.value);
+          await au.signInWithEmailAndPassword(auth, email, form.pass.value).catch(() => {});
+          modal.close(); toast('Пароль изменён, вы вошли');
+        }
+      } catch (x) {
+        err.textContent = authError(x.code);
         btn.disabled = false;
       }
     };
   };
   draw();
-  modal.showModal();
+  if (!modal.open) modal.showModal();
 }
+
+// Ссылки из писем: ?mode=…&oobCode=… (если письма ведут прямо на сайт) или ?from=… (возврат со страницы Firebase)
+async function handleEmailLinks() {
+  const q = new URLSearchParams(location.search);
+  const mode = q.get('mode'), code = q.get('oobCode'), from = q.get('from');
+  if (!mode && !from) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  const fb = await firebase();
+  if (!fb) return;
+  const { au, auth } = fb;
+  try {
+    if (mode === 'resetPassword' && code) {
+      const email = await au.verifyPasswordResetCode(auth, code);
+      return openAuth('newpass', '', { email, code });
+    }
+    if (mode === 'verifyEmail' && code) {
+      await au.applyActionCode(auth, code);
+      await auth.authStateReady?.();
+      if (state.user) await refreshVerified();
+      return sentScreen('Почта подтверждена', 'Спасибо! Теперь можно ставить лайки.');
+    }
+    if (mode === 'recoverEmail' && code) {
+      const info = await au.checkActionCode(auth, code);
+      await au.applyActionCode(auth, code);
+      return sentScreen('Почта возвращена', `Для аккаунта снова используется <b>${esc(info.data.email)}</b>. На всякий случай смените пароль.`);
+    }
+  } catch (x) {
+    sentScreen('Ссылка не сработала', authError(x.code), `<button class="btn tonal" id="again">${icon('refresh')} Отправить новое письмо</button>`);
+    $('#again').onclick = () => openAuth(mode === 'verifyEmail' ? 'login' : 'reset');
+    return;
+  }
+  if (from === 'reset') openAuth('login', 'Пароль изменён. Войдите с новым паролем.');
+  if (from === 'verify') {
+    await auth.authStateReady?.();
+    if (state.user && await refreshVerified()) toast('Почта подтверждена, спасибо!');
+  }
+}
+
 function authError(code) {
   return ({
     'auth/invalid-credential': 'Неверная почта или пароль',
+    'auth/invalid-login-credentials': 'Неверная почта или пароль',
     'auth/wrong-password': 'Неверный пароль',
     'auth/user-not-found': 'Такого аккаунта нет',
-    'auth/email-already-in-use': 'Эта почта уже зарегистрирована',
+    'auth/user-disabled': 'Этот аккаунт отключён',
+    'auth/email-already-in-use': 'Эта почта уже зарегистрирована — попробуйте войти',
     'auth/weak-password': 'Слишком простой пароль',
     'auth/invalid-email': 'Неправильная почта',
-    'auth/too-many-requests': 'Слишком много попыток, подождите немного',
+    'auth/missing-email': 'Введите почту',
+    'auth/missing-password': 'Введите пароль',
+    'auth/too-many-requests': 'Слишком много попыток, подождите несколько минут',
     'auth/network-request-failed': 'Нет интернета',
-  })[code] || 'Ошибка: ' + code;
+    'auth/expired-action-code': 'Срок ссылки истёк. Запросите новое письмо.',
+    'auth/invalid-action-code': 'Ссылка уже использована или неверна. Запросите новое письмо.',
+    'auth/unauthorized-continue-uri': 'Сайт не разрешён для ссылок из писем',
+  })[code] || 'Что-то пошло не так (' + code + ')';
 }
 
 // ---------- редактор проекта (только владелец) ----------
@@ -668,3 +762,4 @@ renderTheme();
 renderAccount();
 render();
 startData();
+handleEmailLinks();
