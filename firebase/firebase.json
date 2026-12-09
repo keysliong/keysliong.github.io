@@ -1,5 +1,5 @@
 {
   "firestore": { "rules": "firestore.rules" },
   "auth": { "providers": { "emailPassword": true } },
-  "hosting": { "public": "hosting" }
+  "hosting": { "public": "hosting", "cleanUrls": true }
 }

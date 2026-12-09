@@ -16,6 +16,10 @@ export const SEED = [
     platforms: ['Windows'],
     tags: ['Minecraft', 'Electron', 'Modrinth', 'CurseForge'],
     order: 1,
+    downloads: [
+      { os: 'windows', label: 'Установщик', url: 'https://github.com/keysliong/axolaunch/releases/download/v1.4.0/Axolaunch-Setup-1.4.0.exe', size: 125136304 },
+      { os: 'windows', label: 'Портативная версия', url: 'https://github.com/keysliong/axolaunch/releases/download/v1.4.0/Axolaunch-1.4.0-portable.exe', size: 113249612, alt: true },
+    ],
     links: [
       { label: 'Скачать для Windows', url: 'https://github.com/keysliong/axolaunch/releases/latest', primary: true },
       { label: 'Сайт', url: 'https://keysliong.github.io/axolaunch/' },
@@ -47,6 +51,10 @@ export const SEED = [
     platforms: ['Windows'],
     tags: ['Браузер', 'C++', 'Qt QML', 'CEF'],
     order: 2,
+    downloads: [
+      { os: 'windows', label: 'Установщик', url: 'https://github.com/keysliong/crumb-browser/releases/download/v0.6.5/Crumb-Setup.exe', size: 175815719 },
+      { os: 'linux', label: 'AppImage', url: 'https://github.com/keysliong/crumb-browser/releases/download/v0.6.5/Crumb-0.6.5-x86_64.AppImage', size: 361761272 },
+    ],
     links: [
       { label: 'Скачать для Windows', url: 'https://github.com/keysliong/crumb-browser/releases/latest/download/Crumb-Setup.exe', primary: true },
       { label: 'Сайт', url: 'https://keysliong.github.io/crumb-browser/' },
@@ -75,6 +83,13 @@ export const SEED = [
     platforms: ['Windows', 'Android'],
     tags: ['Музыка', 'Electron', 'Capacitor', 'Firebase'],
     order: 3,
+    downloads: [
+      { os: 'windows', label: 'Установщик', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/cookie-player-1.0.0/CookiePlayer-Setup-1.0.0.exe', size: 128105201 },
+      { os: 'windows', label: 'Портативная версия', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/cookie-player-1.0.0/CookiePlayer-portable-1.0.0.exe', size: 117108729, alt: true },
+      { os: 'mac', label: 'Apple Silicon (M1–M4)', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/cookie-player-1.0.0/CookiePlayer-1.0.0-mac-arm64.zip', size: 126870622 },
+      { os: 'mac', label: 'Intel', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/cookie-player-1.0.0/CookiePlayer-1.0.0-mac-x64.zip', size: 131380557, alt: true },
+      { os: 'android', label: 'APK', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/cookie-player-1.0.0/CookiePlayer-1.0.0.apk', size: 10313784 },
+    ],
     links: [
       { label: 'GitHub', url: 'https://github.com/keysliong/cookie-player', primary: true },
     ],
@@ -102,6 +117,11 @@ export const SEED = [
     platforms: ['Windows', 'macOS', 'Android'],
     tags: ['Rust', 'egui', 'Kotlin', 'Markdown'],
     order: 4,
+    downloads: [
+      { os: 'windows', label: 'Установщик', url: 'https://keysliong.github.io/notepad-you/download/NotepadYou-Setup.exe', size: 11212288 },
+      { os: 'mac', label: 'DMG', url: 'https://keysliong.github.io/notepad-you/download/NotepadYou.dmg', size: 6634529 },
+      { os: 'android', label: 'APK', url: 'https://keysliong.github.io/notepad-you/download/NotepadYou.apk', size: 1330439 },
+    ],
     links: [
       { label: 'Скачать для Windows', url: 'https://keysliong.github.io/notepad-you/download/NotepadYou-Setup.exe', primary: true },
       { label: 'macOS', url: 'https://keysliong.github.io/notepad-you/download/NotepadYou.dmg' },
@@ -134,6 +154,10 @@ export const SEED = [
     platforms: ['Windows'],
     tags: ['Rust', 'Виджеты'],
     order: 5,
+    downloads: [
+      { os: 'windows', label: 'Установщик', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/atoll-1.0.0/Atoll-Setup.exe', size: 10441216 },
+      { os: 'windows', label: 'Портативная версия', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/atoll-1.0.0/Atoll-Portable.exe', size: 5726208, alt: true },
+    ],
     links: [],
     description: `«Остров» сверху экрана, как на iPhone: музыка, громкость, батарея, календарь и быстрые заметки — всегда под рукой.
 
@@ -159,6 +183,9 @@ export const SEED = [
     platforms: ['Windows'],
     tags: ['Rust', 'Оптимизация'],
     order: 6,
+    downloads: [
+      { os: 'windows', label: 'Discord Slim', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/discord-slim-1.0.0/discord-slim.exe', size: 298496 },
+    ],
     links: [],
     description: `Маленькая утилита на Rust, которая заставляет Discord есть меньше памяти.
 
@@ -181,6 +208,13 @@ export const SEED = [
     platforms: ['Forge', 'NeoForge', 'Fabric'],
     tags: ['Мод', '1.20.1', '1.21.1', 'Create'],
     order: 7,
+    downloads: [
+      { os: 'minecraft', label: 'Fabric 1.21.1', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/gazyava-1.1.0/gazyava-fabric-1.21.1-1.1.0.jar', size: 43049 },
+      { os: 'minecraft', label: 'NeoForge 1.21.1', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/gazyava-1.1.0/gazyava-neoforge-1.21.1-1.1.0.jar', size: 46264, alt: true },
+      { os: 'minecraft', label: 'Forge 1.21.1', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/gazyava-1.1.0/gazyava-forge-1.21.1-1.1.0.jar', size: 42595, alt: true },
+      { os: 'minecraft', label: 'Fabric 1.20.1', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/gazyava-1.1.0/gazyava-fabric-1.20.1-1.1.0.jar', size: 46360, alt: true },
+      { os: 'minecraft', label: 'Forge 1.20.1', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/gazyava-1.1.0/gazyava-forge-1.20.1-1.1.0.jar', size: 47472, alt: true },
+    ],
     links: [],
     description: `Кола, пепси, фанта, спрайт и кириешки разных вкусов — с эффектами и настоящими жидкостями.
 
@@ -213,6 +247,9 @@ export const SEED = [
     platforms: ['Fabric'],
     tags: ['Мод', 'Kotlin', '1.20.1', '1.21.1'],
     order: 8,
+    downloads: [
+      { os: 'minecraft', label: 'Fabric 1.20.1', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/random-replicas-1.0.0/random-replicas-fabric-1.0.0%2Bmc1.20.1.jar', size: 118457 },
+    ],
     links: [],
     description: `Клиентский мод, как в сюжетных сборках: реплика появляется в тёмной рамке с головой скина и цветным ником, а текст печатается по буквам.
 
@@ -236,6 +273,10 @@ export const SEED = [
     platforms: ['Java Edition'],
     tags: ['Ресурспак', '1.20.1', '1.21.1'],
     order: 9,
+    downloads: [
+      { os: 'minecraft', label: 'Для 1.21.1', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/newyear-hud/NewYearHUD_1.21.1.zip', size: 319901 },
+      { os: 'minecraft', label: 'Для 1.20.1', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/newyear-hud/NewYearHUD_1.20.1.zip', size: 324450, alt: true },
+    ],
     links: [],
     description: `Новогодний HUD — подарки, печеньки, свитер и леденец прямо в интерфейсе.
 

@@ -13,6 +13,7 @@ const state = {
   likes: new Map(),       // id -> число лайков
   myLikes: new Set(),
   user: null,
+  profile: {},           // users/{uid}: имя и аватарка
   fb: null,               // { db, auth, fs, au }
   filter: { cat: 'all', status: 'all', q: '' },
   shotCache: new Map(),
@@ -136,7 +137,9 @@ async function startData() {
   au.onAuthStateChanged(auth, async user => {
     state.user = user;
     state.myLikes.clear();
+    state.profile = {};
     renderAccount();
+    if (user) await loadProfile();
     if (user) await loadMyLikes();
     render();
   });
@@ -234,7 +237,7 @@ function renderAccount() {
     return;
   }
   const name = state.user.displayName || state.user.email || 'Аккаунт';
-  box.innerHTML = `<button class="avatar cookie" id="avatarBtn" title="${esc(name)}" aria-label="Меню аккаунта">${esc(name[0].toUpperCase())}</button>`;
+  box.innerHTML = `<button class="avatar cookie" id="avatarBtn" title="${esc(name)}" aria-label="Меню аккаунта">${avatarInner()}</button>`;
   $('#avatarBtn').onclick = e => { e.stopPropagation(); toggleMenu(); };
 }
 function toggleMenu() {
@@ -244,9 +247,9 @@ function toggleMenu() {
   const m = document.createElement('div');
   m.className = 'menu';
   m.innerHTML = `
-    <div class="who"><b>${esc(name)}</b><small>${esc(state.user.email || '')}</small>${state.user.emailVerified ? '' : '<br><span class="status alpha">почта не подтверждена</span>'}${isOwner() ? '<br><span class="status release">владелец</span>' : ''}</div>
+    <div class="who"><div class="who-row"><span class="avatar cookie small">${avatarInner()}</span><div><b>${esc(name)}</b><small>${esc(state.user.email || '')}</small>${state.user.emailVerified ? '' : '<br><span class="status alpha">почта не подтверждена</span>'}${isOwner() ? '<br><span class="status release">владелец</span>' : ''}</div></div></div>
     ${isOwner() ? `<button data-a="add">${icon('plus')} Новый проект</button>` : ''}
-    <button data-a="name">${icon('user')} Сменить имя</button>
+    <button data-a="profile">${icon('user')} Профиль и аватарка</button>
     <button data-a="out">${icon('logout')} Выйти</button>`;
   document.body.append(m);
   m.onclick = async e => {
@@ -254,13 +257,111 @@ function toggleMenu() {
     m.remove();
     if (a === 'add') openEditor();
     if (a === 'out') { await state.fb.au.signOut(state.fb.auth); toast('Вы вышли'); }
-    if (a === 'name') {
-      const n = prompt('Ваше имя', state.user.displayName || '');
-      if (n != null) { await state.fb.au.updateProfile(state.user, { displayName: n.trim().slice(0, 60) }); renderAccount(); toast('Имя сохранено'); }
-    }
+    if (a === 'profile') openProfile();
   };
 }
 document.addEventListener('click', e => { if (!e.target.closest('.menu')) $('.menu')?.remove(); });
+
+// ---------- профиль: имя и аватарка ----------
+function avatarInner() {
+  const src = state.profile.avatar;
+  if (src && /^data:image\//.test(src)) return `<img src="${esc(src)}" alt="">`;
+  const name = state.user?.displayName || state.user?.email || '?';
+  return esc(name.trim()[0]?.toUpperCase() || '?');
+}
+async function loadProfile() {
+  const { fs, db } = state.fb;
+  try {
+    const snap = await fs.getDoc(fs.doc(db, 'users', state.user.uid));
+    state.profile = snap.exists() ? snap.data() : {};
+  } catch { state.profile = {}; }
+  renderAccount();
+}
+// квадратная картинка из центра фото, сжатая в WebP
+function squareAvatar(file, size = 256) {
+  return new Promise((res, rej) => {
+    if (!file?.type.startsWith('image/')) return rej(new Error('Это не картинка'));
+    const img = new Image();
+    img.onload = () => {
+      const side = Math.min(img.width, img.height);
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+      URL.revokeObjectURL(img.src);
+      let q = 0.86, url = c.toDataURL('image/webp', q);
+      while (url.length > 150_000 && q > 0.4) { q -= 0.1; url = c.toDataURL('image/webp', q); }
+      res(url);
+    };
+    img.onerror = () => rej(new Error('Не удалось открыть картинку'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+function openProfile() {
+  let avatar = state.profile.avatar || '';
+  modal.className = '';
+  modal.innerHTML = `
+    <form class="m-wrap" id="prof" novalidate>
+      <div class="m-head"><h2>Профиль</h2><button type="button" class="icon-btn" data-close aria-label="Закрыть">${icon('close')}</button></div>
+      <div class="m-body">
+        <div class="prof-top">
+          <label class="prof-ava cookie" title="Загрузить фото">
+            <span id="profPrev"></span>
+            <span class="prof-edit">${icon('image')}</span>
+            <input type="file" accept="image/*" id="avaFile" hidden>
+          </label>
+          <div class="prof-actions">
+            <label class="btn tonal small">${icon('image')} Загрузить фото<input type="file" accept="image/*" id="avaFile2" hidden></label>
+            <button type="button" class="btn outline small" id="avaDel">${icon('trash')} Убрать</button>
+            <small style="color:var(--muted)">Подойдёт любая картинка — обрежем по центру до квадрата. Можно перетащить файл на аватарку.</small>
+          </div>
+        </div>
+        <label class="field"><span>Имя</span><input name="nick" maxlength="60" autocomplete="nickname" value="${esc(state.user.displayName || '')}" required></label>
+        <div class="error" id="profErr" role="alert"></div>
+        <div class="m-foot">
+          <button type="button" class="btn outline" data-close>Отмена</button>
+          <button class="btn" type="submit">${icon('check')} Сохранить</button>
+        </div>
+      </div>
+    </form>`;
+  const f = $('#prof'), err = $('#profErr');
+  const draw = () => {
+    $('#profPrev').innerHTML = avatar ? `<img src="${esc(avatar)}" alt="">` : `<b>${esc((f.nick.value || state.user.email || '?')[0].toUpperCase())}</b>`;
+    $('#avaDel').hidden = !avatar;
+  };
+  const take = async file => {
+    err.textContent = '';
+    try { avatar = await squareAvatar(file); draw(); } catch (x) { err.textContent = x.message; }
+  };
+  $('#avaFile').onchange = e => take(e.target.files[0]);
+  $('#avaFile2').onchange = e => take(e.target.files[0]);
+  const drop = $('.prof-ava');
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+  drop.ondragleave = () => drop.classList.remove('drag');
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); take(e.dataTransfer.files[0]); };
+  $('#avaDel').onclick = () => { avatar = ''; draw(); };
+  f.nick.oninput = () => { if (!avatar) draw(); };
+  modal.querySelectorAll('[data-close]').forEach(b => b.onclick = () => modal.close());
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const name = f.nick.value.trim().slice(0, 60);
+    if (!name) { err.textContent = 'Введите имя'; return; }
+    const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+    const { fs, db, au } = state.fb;
+    try {
+      if (name !== state.user.displayName) await au.updateProfile(state.user, { displayName: name });
+      const data = { name, avatar, updatedAt: fs.serverTimestamp() };
+      await fs.setDoc(fs.doc(db, 'users', state.user.uid), data);
+      state.profile = { name, avatar };
+      renderAccount();
+      modal.close(); toast('Профиль сохранён');
+    } catch (x) { err.textContent = 'Не удалось сохранить: ' + (x.code || x.message); btn.disabled = false; }
+  };
+  draw();
+  modal.showModal();
+}
+
 
 // ---------- главная ----------
 function renderHome() {
@@ -336,6 +437,41 @@ function card(p, i) {
     </a>`;
 }
 
+
+// ---------- скачивание ----------
+// downloads: [{ label, os: windows|mac|android|linux|minecraft|file, url, size(байт), note }]
+const OS_NAMES = { windows: 'Windows', mac: 'macOS', android: 'Android', linux: 'Linux', minecraft: 'Minecraft', file: 'Файл' };
+const OS_ICON = { windows: 'windows', mac: 'apple', android: 'android', linux: 'download', minecraft: 'cube', file: 'file' };
+function myOS() {
+  const ua = navigator.userAgent;
+  if (/Android/i.test(ua)) return 'android';
+  if (/iPhone|iPad|Mac/i.test(ua)) return 'mac';
+  if (/Linux/i.test(ua)) return 'linux';
+  return 'windows';
+}
+const fmtSize = b => !b ? '' : b >= 1048576 ? (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + ' МБ' : Math.max(1, Math.round(b / 1024)) + ' КБ';
+const fileName = url => decodeURIComponent(String(url).split('?')[0].split('/').pop() || '');
+function bestDownload(list) {
+  const os = myOS();
+  return list.find(d => d.os === os && !d.alt) || list.find(d => d.os === os) || list.find(d => !d.alt) || list[0];
+}
+function downloadsHtml(list) {
+  if (!list.length) return '';
+  const best = bestDownload(list);
+  return `<section class="dl" id="download">
+    <h2>${icon('download')} Скачать</h2>
+    <div class="dl-grid">${list.map(d => `
+      <a class="dl-item ${d === best ? 'best' : ''}" href="${esc(safeUrl(d.url))}" download data-dl>
+        <span class="dl-os">${icon(OS_ICON[d.os] || 'file')}</span>
+        <span class="dl-text"><b>${esc(d.label || OS_NAMES[d.os] || 'Скачать')}</b>
+          <small title="${esc(fileName(d.url))}">${esc([OS_NAMES[d.os], d.note, fmtSize(d.size)].filter(Boolean).join(' · '))}</small></span>
+        <span class="dl-go">${icon('download')}</span>
+        ${d === best ? '<span class="dl-badge">для вас</span>' : ''}
+      </a>`).join('')}</div>
+    <p class="dl-hint">Файлы скачиваются прямо отсюда. Windows может предупредить о неизвестном издателе — нажмите «Подробнее» → «Выполнить в любом случае».</p>
+  </section>`;
+}
+
 // ---------- страница проекта ----------
 function renderProject(id) {
   const p = getProject(id);
@@ -348,6 +484,8 @@ function renderProject(id) {
   const links = (p.links || []).filter(l => safeUrl(l.url));
   const primary = links.find(l => l.primary) || null;
   const shots = p.shots || [];
+  const dls = (p.downloads || []).filter(d => safeUrl(d.url));
+  const best = dls.length ? bestDownload(dls) : null;
   const liked = state.myLikes.has(p.id);
 
   app.innerHTML = `
@@ -360,7 +498,8 @@ function renderProject(id) {
           <h1>${esc(p.title)}</h1>
           <p class="tagline">${esc(p.tagline)}</p>
           <div class="p-actions">
-            ${primary ? `<a class="btn" href="${esc(safeUrl(primary.url))}" target="_blank" rel="noopener">${icon('download')} ${esc(primary.label)}</a>` : ''}
+            ${best ? `<a class="btn" href="${esc(safeUrl(best.url))}" download data-dl>${icon('download')} Скачать${best.os && OS_NAMES[best.os] && best.os !== 'file' ? ' для ' + OS_NAMES[best.os] : ''}${best.size ? ` <small class="btn-size">${fmtSize(best.size)}</small>` : ''}</a>${dls.length > 1 ? `<a class="btn outline" href="#download" id="allDl">Все версии</a>` : ''}`
+              : primary ? `<a class="btn" href="${esc(safeUrl(primary.url))}" target="_blank" rel="noopener">${icon('download')} ${esc(primary.label)}</a>` : ''}
             <button class="btn ${liked ? 'like-btn on' : 'tonal like-btn'}" id="likeBtn">${icon('heart', liked ? 'ic heart on' : 'ic heart')} <span data-likes="${esc(p.id)}">${state.likes.get(p.id) ?? 0}</span></button>
             <button class="btn outline" id="shareBtn">${icon('share')} Поделиться</button>
             ${isOwner() ? `<button class="btn outline" id="editBtn">${icon('edit')} Изменить</button>` : ''}
@@ -371,7 +510,7 @@ function renderProject(id) {
       ${shots.length ? `<div class="gallery ${shots.length === 1 ? 'single' : ''}">${shots.map((s, i) => `<button data-i="${i}" aria-label="Открыть скриншот ${i + 1}">${shotImg(s, 'loading="lazy"')}</button>`).join('')}</div>` : ''}
 
       <div class="p-body">
-        <article class="prose">${md(p.description) || '<p>Описание скоро появится.</p>'}</article>
+        <div class="p-main">${downloadsHtml(dls)}<article class="prose">${md(p.description) || '<p>Описание скоро появится.</p>'}</article></div>
         <aside class="side">
           ${links.length ? `<div class="side-card"><h4>Ссылки</h4><div class="links-list">${links.map(l => `<a class="btn ${l === primary ? '' : 'outline'} small" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener"><span>${esc(l.label)}</span>${icon('external')}</a>`).join('')}</div></div>` : ''}
           ${p.platforms?.length ? `<div class="side-card"><h4>Платформы</h4><div class="tags">${p.platforms.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div></div>` : ''}
@@ -382,6 +521,9 @@ function renderProject(id) {
     </div>`;
 
   $('#likeBtn').onclick = () => toggleLike(p.id);
+  const all = $('#allDl');
+  if (all) all.onclick = e => { e.preventDefault(); $('#download').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  app.querySelectorAll('[data-dl]').forEach(a => a.addEventListener('click', () => toast('Загрузка началась')));
   $('#shareBtn').onclick = async () => {
     const url = location.href;
     if (navigator.share) { try { await navigator.share({ title: p.title, text: p.tagline, url }); return; } catch { } }
@@ -418,7 +560,9 @@ function openLightbox(list, i) {
 // ---------- вход и регистрация ----------
 // Куда вернуть человека после ссылки из письма (страница Firebase покажет кнопку «Продолжить»)
 const SITE_URL = 'https://keysliong.github.io/';
-const linkSettings = from => ({ url: `${SITE_URL}?from=${from}` });
+// Письмо ведёт на нашу страницу keysliong-projects.web.app/auth (красивый сброс пароля и подтверждение почты)
+const AUTH_PAGE = 'https://keysliong-projects.web.app/auth';
+const linkSettings = from => ({ url: `${AUTH_PAGE}?then=${from}`, handleCodeInApp: true });
 
 const passField = (name, label, auto, hint = '') => `
   <label class="field"><span>${label}</span>
@@ -454,7 +598,7 @@ async function openAuth(mode = 'login', note = '', opts = {}) {
           ${note ? `<p style="margin:0;color:var(--muted)">${esc(note)}</p>` : ''}
           ${mode === 'login' || mode === 'register' ? `<div class="tabs"><button type="button" data-m="login" class="${mode === 'login' ? 'on' : ''}">Вход</button><button type="button" data-m="register" class="${mode === 'register' ? 'on' : ''}">Регистрация</button></div>` : ''}
           ${mode === 'reset' ? `<p style="margin:0;color:var(--muted)">Введите почту аккаунта — пришлём ссылку, по которой можно задать новый пароль.</p>` : ''}
-          ${mode === 'register' ? `<label class="field"><span>Имя</span><input name="name" maxlength="60" autocomplete="nickname" required></label>` : ''}
+          ${mode === 'register' ? `<label class="field"><span>Имя</span><input name="nick" maxlength="60" autocomplete="nickname" required></label>` : ''}
           ${mode === 'newpass'
             ? `<p style="margin:0;color:var(--muted)">Аккаунт: <b>${esc(email)}</b></p>`
             : `<label class="field"><span>Почта</span><input name="email" type="email" autocomplete="email" required value="${esc(email)}"></label>`}
@@ -487,7 +631,7 @@ async function openAuth(mode = 'login', note = '', opts = {}) {
       if (form.email) email = v('email');
       // проверки до запроса к серверу
       if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return void (err.textContent = 'Проверьте почту — похоже, в ней ошибка');
-      if (mode === 'register' && !v('name')) return void (err.textContent = 'Введите имя');
+      if (mode === 'register' && !v('nick')) return void (err.textContent = 'Введите имя');
       if (form.pass && form.pass.value.length < 6) return void (err.textContent = 'Пароль должен быть не короче 6 символов');
       if (form.pass2 && form.pass.value !== form.pass2.value) return void (err.textContent = 'Пароли не совпадают');
       const btn = form.querySelector('[type=submit]');
@@ -499,7 +643,7 @@ async function openAuth(mode = 'login', note = '', opts = {}) {
         }
         if (mode === 'register') {
           const c = await au.createUserWithEmailAndPassword(auth, email, form.pass.value);
-          await au.updateProfile(c.user, { displayName: v('name') });
+          await au.updateProfile(c.user, { displayName: v('nick') });
           await au.sendEmailVerification(c.user, linkSettings('verify'));
           state.user = c.user;
           renderAccount();
@@ -555,6 +699,7 @@ async function handleEmailLinks() {
     return;
   }
   if (from === 'reset') openAuth('login', 'Пароль изменён. Войдите с новым паролем.');
+  if (from === 'forgot') openAuth('reset');
   if (from === 'verify') {
     await auth.authStateReady?.();
     if (state.user && await refreshVerified()) toast('Почта подтверждена, спасибо!');
@@ -631,6 +776,7 @@ function openEditor(p = null) {
         </div>
         <label class="field"><span>Описание</span><textarea name="description" rows="10" maxlength="20000">${esc(d.description)}</textarea><small>Первый абзац — крупно. «## Заголовок», «- пункт списка», **жирный**, *курсив*, [текст](ссылка)</small></label>
         <label class="field"><span>Ссылки</span><textarea name="links" rows="3" placeholder="Скачать для Windows | https://...&#10;GitHub | https://github.com/...">${esc((d.links || []).map(l => `${l.label} | ${l.url}`).join('\n'))}</textarea><small>Каждая с новой строки: «Название | адрес». Первая станет большой кнопкой «Скачать».</small></label>
+        <label class="field"><span>Файлы для скачивания</span><textarea name="downloads" rows="3" placeholder="windows | Установщик | https://github.com/.../Setup.exe | 120&#10;android | APK | https://.../app.apk | 10">${esc((d.downloads || []).map(x => [x.os, x.label, x.url, x.size ? Math.round(x.size / 1048576 * 10) / 10 : ''].join(' | ')).join('\n'))}</textarea><small>«Система | Название | прямая ссылка | размер в МБ». Системы: windows, mac, android, linux, minecraft, file. Кнопка «Скачать» сама выберет файл под систему посетителя.</small></label>
         <div class="field"><span>Иконка</span>
           <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
             <div id="icPrev">${iconHtml({ icon: ic, glyph: d.glyph })}</div>
@@ -722,11 +868,14 @@ function openEditor(p = null) {
     const links = f.links.value.split('\n').map(l => l.split('|')).filter(a => a.length >= 2)
       .map(([label, ...u], i) => ({ label: label.trim().slice(0, 60), url: u.join('|').trim(), primary: i === 0 }))
       .filter(l => l.label && /^https?:\/\//.test(l.url)).slice(0, 12);
+    const downloads = f.downloads.value.split('\n').map(l => l.split('|').map(x => x.trim())).filter(a => a.length >= 3)
+      .map(([os, label, url, mb]) => ({ os: OS_NAMES[os] ? os : 'file', label: label.slice(0, 60), url, size: Math.round((parseFloat(String(mb).replace(',', '.')) || 0) * 1048576) }))
+      .filter(x => /^https:\/\//.test(x.url)).slice(0, 16);
     const data = {
       title: f.title.value.trim(), tagline: f.tagline.value.trim(),
       status: f.status.value || 'wip', category: f.category.value, version: f.version.value.trim(),
       accent: f.accent.value, tags: list(f.tags.value), platforms: list(f.platforms.value),
-      description: f.description.value, links, icon: ic, iconFit: f.iconFit.value, glyph: f.glyph.value, shots,
+      description: f.description.value, links, downloads, icon: ic, iconFit: f.iconFit.value, glyph: f.glyph.value, shots,
       order: Number(f.order.value) || 0, hidden: f.hidden.checked, deleted: false,
       updatedAt: state.fb.fs.serverTimestamp(),
     };
