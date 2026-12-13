@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inkly — рисовалка для Android в стиле Material You</title>
+  <meta name="description" content="Бесплатное приложение для рисования на Android: слои, свои кисти, градиент, текст, фильтры, анимация в GIF и MP4, сохранение в PSD.">
+  <link rel="canonical" href="https://keysliong.github.io/inkly/">
+  <meta name="theme-color" content="#141218">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="keysliong">
+  <meta property="og:title" content="Inkly — рисовалка для Android в стиле Material You">
+  <meta property="og:description" content="Бесплатное приложение для рисования на Android: слои, свои кисти, градиент, текст, фильтры, анимация в GIF и MP4, сохранение в PSD.">
+  <meta property="og:url" content="https://keysliong.github.io/inkly/">
+  <meta property="og:image" content="https://keysliong.github.io/img/inkly/banner.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <link rel="icon" href="/img/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/landing.css">
+  <script>
+    (function () {
+      var t = localStorage.getItem('theme');
+      if (!t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Inkly", "description": "Бесплатное приложение для рисования на Android: слои, свои кисти, градиент, текст, фильтры, анимация в GIF и MP4, сохранение в PSD.", "url": "https://keysliong.github.io/inkly/", "applicationCategory": "DesignApplication", "operatingSystem": "Android", "softwareVersion": "0.1", "author": {"@type": "Person", "name": "keysliong", "url": "https://keysliong.github.io/"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "RUB"}, "image": "https://keysliong.github.io/img/inkly/icon.webp", "downloadUrl": "https://github.com/keysliong/keysliong.github.io/releases/download/inkly-0.1/Inkly-0.1.apk"}</script>
+  <style>
+    .phones { display: flex; gap: 14px; overflow-x: auto; margin: 0 0 36px; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+    .phones img { width: clamp(170px, 22vw, 220px); height: auto; border-radius: 22px; box-shadow: var(--shadow); scroll-snap-align: start; flex: none; }
+    .note { color: var(--muted); font-size: 15px; margin: 10px 0 0; }
+  </style>
+</head>
+<body style="--accent:#bbd6ff">
+  <div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <header class="top">
+    <a class="brand" href="/">
+      <img class="brand-mark" src="/img/logo.svg" alt="">
+      <span>keysliong</span>
+    </a>
+    <nav class="top-actions"><a class="btn outline small" href="/">Все проекты</a></nav>
+  </header>
+
+  <main class="landing">
+    <nav class="crumbs" aria-label="Навигация"><a href="/"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg> Все проекты</a></nav>
+
+    <section class="hero">
+      <div class="hero-icon cookie"><img src="/img/inkly/icon.webp" alt=""></div>
+      <div>
+        <h1>Inkly</h1>
+        <p class="tagline">Рисовалка для Android в стиле Material You</p>
+        <div class="chips"><span class="chip on">Бета</span><span class="chip">Версия 0.1</span><span class="chip">Android 10+</span></div>
+      </div>
+    </section>
+
+    <section class="downloads" aria-label="Скачать"><h2 class="sr">Скачать Inkly бесплатно</h2><div class="dl-row"><a class="btn" href="https://github.com/keysliong/keysliong.github.io/releases/download/inkly-0.1/Inkly-0.1.apk"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10h14v7.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 17.5zM5 9a7 7 0 0 1 14 0zM7.5 4 9 6.3M16.5 4 15 6.3M9.5 13.5v4M14.5 13.5v4"/><circle cx="9.5" cy="6.8" r=".4"/><circle cx="14.5" cy="6.8" r=".4"/></svg> Скачать APK <span class="btn-size">2,7 МБ</span></a></div><p class="note">Открой скачанный файл на телефоне. Если Android спросит, разреши установку из этого источника.</p></section>
+
+    <div class="phones"><img src="/img/inkly/1.webp" alt="Редактор Inkly с рисунком заката" loading="lazy" width="540" height="1200"><img src="/img/inkly/2.webp" alt="Выбор цвета и палитры" loading="lazy" width="540" height="1200"><img src="/img/inkly/3.webp" alt="Панель слоёв" loading="lazy" width="540" height="1200"><img src="/img/inkly/4.webp" alt="Меню: анимация, фильтры, PSD" loading="lazy" width="540" height="1200"></div>
+
+    <article class="about">
+      <p>Как ibis Paint, только понятнее и красивее: всё на своих местах, ничего лишнего, а цвета интерфейса подстраиваются под обои телефона.</p>
+<h2>Что умеет</h2>
+<ul>
+<li><strong>Кисти</strong>: ручка, карандаш, маркер, аэрограф, акварель, каллиграфия и <strong>свои кисти</strong> с любым кончиком, жёсткостью и разбросом.</li>
+<li><strong>Слои</strong> с прозрачностью, режимами наложения, маской и объединением.</li>
+<li><strong>Градиент</strong> линейный и круглый, заливка, фигуры, выделение и <strong>текст</strong> с разными шрифтами.</li>
+<li><strong>Фильтры</strong>: чёрно-белый, размытие, яркость, оттенок и другие; <strong>деформация</strong> слоя и «пластика».</li>
+<li><strong>Симметрия, сетка и перспектива</strong> на 1 и 2 точки, <strong>образец рядом</strong> в отдельном окошке.</li>
+<li><strong>Анимация</strong> по кадрам с калькой и сохранением в <strong>GIF или MP4</strong>.</li>
+<li><strong>Сохранение в PSD</strong> со всеми слоями: открывается в Photoshop, Krita и Photopea.</li>
+<li>Видео процесса рисования, папки, поиск и сортировка в галерее.</li>
+</ul>
+    </article>
+
+    <section class="more"><h2>Другие проекты</h2><div class="more-row"><a class="chip" href="/axolaunch/">Axolaunch</a><a class="chip" href="/crumb-browser/">Crumb</a><a class="chip" href="/cookie-player/">Cookie Player</a><a class="chip" href="/notepad-you/">Notepad You</a><a class="chip" href="/atoll/">Atoll</a><a class="chip" href="/discord-slim/">Discord Slim</a><a class="chip" href="/taskmac/">TaskMac</a></div><p class="spa"><a href="/#/p/inkly">Лайки и обсуждение на главном сайте →</a></p></section>
+  </main>
+
+  <footer class="foot">
+    <span>© 2026 keysliong · сделано с печеньками <img class="foot-logo" src="/img/logo.svg" alt=""></span>
+    <span class="foot-links"><a href="/cookie-player/">Cookie Player</a> · <a href="/atoll/">Atoll</a> · <a href="/discord-slim/">Discord Slim</a> · <a href="/taskmac/">TaskMac</a></span>
+    <a href="https://github.com/keysliong" target="_blank" rel="noopener">GitHub</a>
+  </footer>
+</body>
+</html>
