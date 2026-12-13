@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+# Тестовые и личные страницы не показываем в поиске
+Disallow: /test-site/
+Disallow: /saittest/
+Disallow: /portfolio/
+Disallow: /Daddy-sate/
+Disallow: /albina-birthday/
+Disallow: /firebase/
+
+Sitemap: https://keysliong.github.io/sitemap.xml

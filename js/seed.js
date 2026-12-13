@@ -91,6 +91,7 @@ export const SEED = [
       { os: 'android', label: 'APK', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/cookie-player-1.0.0/CookiePlayer-1.0.0.apk', size: 10313784 },
     ],
     links: [
+      { label: 'Страница проекта', url: 'https://keysliong.github.io/cookie-player/' },
       { label: 'GitHub', url: 'https://github.com/keysliong/cookie-player', primary: true },
     ],
     description: `Кнопки-«печеньки», плавные анимации, цвета подстраиваются под обложку трека, а полоса прогресса извивается змейкой.
@@ -158,7 +159,7 @@ export const SEED = [
       { os: 'windows', label: 'Установщик', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/atoll-1.0.0/Atoll-Setup.exe', size: 10441216 },
       { os: 'windows', label: 'Портативная версия', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/atoll-1.0.0/Atoll-Portable.exe', size: 5726208, alt: true },
     ],
-    links: [],
+    links: [{ label: 'Страница проекта', url: 'https://keysliong.github.io/atoll/' }],
     description: `«Остров» сверху экрана, как на iPhone: музыка, громкость, батарея, календарь и быстрые заметки — всегда под рукой.
 
 ## Что умеет
@@ -186,7 +187,7 @@ export const SEED = [
     downloads: [
       { os: 'windows', label: 'Discord Slim', url: 'https://github.com/keysliong/keysliong.github.io/releases/download/discord-slim-1.0.0/discord-slim.exe', size: 298496 },
     ],
-    links: [],
+    links: [{ label: 'Страница проекта', url: 'https://keysliong.github.io/discord-slim/' }],
     description: `Маленькая утилита на Rust, которая заставляет Discord есть меньше памяти.
 
 ## Как работает
@@ -315,6 +316,30 @@ export const SEED = [
 - **Настройка вида**: шрифт, цвета, окно текста, кнопки и главное меню.
 - **Сборка одной кнопкой**: один EXE-файл со всем внутри или APK для Android — можно сразу отправить другу.
 - Новый проект уже содержит **пример истории** с картинками и музыкой, а кнопка «Справка» описывает все команды.`,
+  },
+  {
+    id: 'taskmac',
+    title: 'TaskMac',
+    tagline: 'Dock и строка меню в стиле macOS вместо панели задач Windows',
+    category: 'utility',
+    status: 'wip',
+    version: '0.1.0',
+    accent: '#9ecaff',
+    icon: '',
+    glyph: 'window',
+    shots: [],
+    platforms: ['Windows'],
+    tags: ['Rust', 'Кастомизация'],
+    order: 11,
+    downloads: [],
+    links: [{ label: 'Страница проекта', url: 'https://keysliong.github.io/taskmac/', primary: true }],
+    description: `Прячет стандартную панель задач Windows и показывает вместо неё Dock внизу экрана и строку меню сверху, как на Mac.
+
+## Что умеет
+- **Dock** с закреплёнными и запущенными программами, увеличением иконок при наведении и подписями.
+- **Строка меню**: Пуск, название активного приложения, поиск, часы с центром уведомлений.
+- В полноэкранных играх и видео Dock прячется, развёрнутые окна под него не заходят.
+- При выходе прежняя панель задач возвращается.`,
   },
 ];
 

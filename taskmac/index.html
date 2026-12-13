@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TaskMac — Dock и строка меню как на macOS для Windows</title>
+  <meta name="description" content="TaskMac заменяет панель задач Windows на Dock в стиле macOS с увеличением иконок и строку меню сверху. Лёгкая программа на Rust.">
+  <link rel="canonical" href="https://keysliong.github.io/taskmac/">
+  <meta name="theme-color" content="#141218">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="keysliong">
+  <meta property="og:title" content="TaskMac — Dock и строка меню как на macOS для Windows">
+  <meta property="og:description" content="TaskMac заменяет панель задач Windows на Dock в стиле macOS с увеличением иконок и строку меню сверху. Лёгкая программа на Rust.">
+  <meta property="og:url" content="https://keysliong.github.io/taskmac/">
+  <meta property="og:image" content="https://keysliong.github.io/img/logo-512.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <link rel="icon" href="/img/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/landing.css">
+  <script>
+    (function () {
+      var t = localStorage.getItem('theme');
+      if (!t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "TaskMac", "description": "TaskMac заменяет панель задач Windows на Dock в стиле macOS с увеличением иконок и строку меню сверху. Лёгкая программа на Rust.", "url": "https://keysliong.github.io/taskmac/", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Windows", "softwareVersion": "0.1.0", "author": {"@type": "Person", "name": "keysliong", "url": "https://keysliong.github.io/"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "RUB"}}</script>
+</head>
+<body style="--accent:#9ecaff">
+  <div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <header class="top">
+    <a class="brand" href="/">
+      <img class="brand-mark" src="/img/logo.svg" alt="">
+      <span>keysliong</span>
+    </a>
+    <nav class="top-actions"><a class="btn outline small" href="/">Все проекты</a></nav>
+  </header>
+
+  <main class="landing">
+    <nav class="crumbs" aria-label="Навигация"><a href="/"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg> Все проекты</a></nav>
+
+    <section class="hero">
+      <div class="hero-icon cookie"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M6.5 6.5h.01M9 6.5h.01"/></svg></div>
+      <div>
+        <h1>TaskMac</h1>
+        <p class="tagline">Dock и строка меню в стиле macOS вместо панели задач Windows</p>
+        <div class="chips"><span class="chip on">В работе</span><span class="chip">Версия 0.1.0</span><span class="chip">Windows</span></div>
+      </div>
+    </section>
+
+    <section class="downloads"><p class="soon">Скачивание появится здесь совсем скоро.</p></section>
+
+    
+
+    <article class="about">
+      <p>Прячет стандартную панель задач Windows и показывает вместо неё Dock внизу экрана и строку меню сверху, как на Mac. Написан на Rust, один маленький .exe без установки.</p>
+<h2>Dock</h2>
+<ul>
+<li>Иконки закреплённых и запущенных программ, точка под иконкой у запущенных.</li>
+<li><strong>Увеличение иконок при наведении</strong> и подпись с названием.</li>
+<li>Клик запускает программу, переключает на её окно или сворачивает его; средняя кнопка открывает новое окно.</li>
+<li>Меню по правой кнопке: «Новое окно», «Оставить в Dock», «Закрыть», автозапуск.</li>
+<li>Слева «Пуск», справа «Корзина», иконка подпрыгивает, пока программа запускается.</li>
+</ul>
+<h2>Строка меню</h2>
+<ul>
+<li>Значок слева открывает меню Пуск, рядом название активного приложения.</li>
+<li>Лупа открывает поиск, часы открывают центр уведомлений и календарь.</li>
+</ul>
+<h2>Удобно в работе</h2>
+<ul>
+<li>В полноэкранных играх и видео Dock и строка меню прячутся.</li>
+<li>Развёрнутые окна не заходят под Dock: он зарегистрирован в системе как обычная панель.</li>
+<li>При выходе прежняя панель задач возвращается, а команда <code>taskmac.exe --restore</code> вернёт её, даже если программа упала.</li>
+</ul>
+    </article>
+
+    <section class="more"><h2>Другие проекты</h2><div class="more-row"><a class="chip" href="/cookie-player/">Cookie Player</a><a class="chip" href="/atoll/">Atoll</a><a class="chip" href="/discord-slim/">Discord Slim</a><a class="chip" href="/axolaunch/">Axolaunch</a><a class="chip" href="/crumb-browser/">Crumb</a><a class="chip" href="/notepad-you/">Notepad You</a><a class="chip" href="/UltraCode/">UltraCode</a></div></section>
+  </main>
+
+  <footer class="foot">
+    <span>© 2026 keysliong · сделано с печеньками <img class="foot-logo" src="/img/logo.svg" alt=""></span>
+    <span class="foot-links"><a href="/cookie-player/">Cookie Player</a> · <a href="/atoll/">Atoll</a> · <a href="/discord-slim/">Discord Slim</a> · <a href="/taskmac/">TaskMac</a></span>
+    <a href="https://github.com/keysliong" target="_blank" rel="noopener">GitHub</a>
+  </footer>
+</body>
+</html>
