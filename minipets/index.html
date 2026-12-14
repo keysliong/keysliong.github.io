@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MiniPets — питомцы прыгают по панели задач и едят печеньки</title>
+  <meta name="description" content="Настольные питомцы для Windows: живая физика, разговоры между питомцами, гладенье и кормление печеньками. Material You, быстрое ядро на Rust, русский/English/polski.">
+  <link rel="canonical" href="https://keysliong.github.io/minipets/">
+  <meta name="theme-color" content="#141218">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="keysliong">
+  <meta property="og:title" content="MiniPets — питомцы прыгают по панели задач и едят печеньки">
+  <meta property="og:description" content="Настольные питомцы для Windows: живая физика, разговоры между питомцами, гладенье и кормление печеньками. Material You, быстрое ядро на Rust.">
+  <meta property="og:url" content="https://keysliong.github.io/minipets/">
+  <meta property="og:image" content="https://keysliong.github.io/img/minipets/cover.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <link rel="icon" href="/img/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/landing.css">
+  <script>
+    (function () {
+      var t = localStorage.getItem('theme');
+      if (!t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MiniPets", "description": "Настольные питомцы для Windows: живая физика, разговоры между питомцами, гладенье и кормление печеньками.", "url": "https://keysliong.github.io/minipets/", "applicationCategory": "GameApplication", "operatingSystem": "Windows", "softwareVersion": "1.0", "author": {"@type": "Person", "name": "keysliong", "url": "https://keysliong.github.io/"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "RUB"}, "image": "https://keysliong.github.io/img/minipets/cover.png", "downloadUrl": "https://github.com/keysliong/MiniPets/releases/latest/download/mini_pet.exe"}</script>
+</head>
+<body style="--accent:#ffc79a">
+  <div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <header class="top">
+    <a class="brand" href="/">
+      <img class="brand-mark" src="/img/logo.svg" alt="">
+      <span>keysliong</span>
+    </a>
+    <nav class="top-actions"><a class="btn outline small" href="/">К проектам</a></nav>
+  </header>
+
+  <main class="landing">
+    <nav class="crumbs" aria-label="Навигация"><a href="/"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg> К проектам</a></nav>
+
+    <section class="hero">
+      <div class="hero-icon cookie"><img src="/img/minipets/icon.png" alt="Логотип MiniPets — котозаяц в печеньке" width="96" height="96"></div>
+      <div>
+        <h1>MiniPets</h1>
+        <p class="tagline">Питомцы прыгают по панели задач, болтают и едят печеньки</p>
+        <div class="chips"><span class="chip on">Релиз</span><span class="chip">Версия 1.0</span><span class="chip">Windows</span><span class="chip">8 питомцев</span><span class="chip">3 языка</span></div>
+      </div>
+    </section>
+
+    <section class="downloads" aria-label="Загрузки"><h2 class="sr">Скачать MiniPets бесплатно</h2><div class="dl-row"><a class="btn" href="https://github.com/keysliong/MiniPets/releases/latest/download/mini_pet.exe"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.6l7-1v6.9h-7zM12.5 4.3l8-1.3v8.5h-8zM3.5 12.5h7v6.9l-7-1zM12.5 12.5h8V21l-8-1.3z"/></svg> Windows <span class="btn-size">2 МБ</span></a><a class="btn tonal" href="https://github.com/keysliong/MiniPets/releases/latest/download/mini_pet.exe" download>Скачать mini_pet.exe</a><a class="btn outline" href="https://github.com/keysliong/MiniPets" rel="noopener"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg> Исходный код</a></div></section>
+
+    <div class="shot"><img src="/img/minipets/cover.png" alt="Питомец с пузырём реплики и меню выбора печеньки" loading="lazy"></div>
+
+    <article class="about">
+      <p>Запустил <code>mini_pet.exe</code> — и котозаяц уже прыгает по панели задач. Любого питомца можно заменить своим фото (перетащи картинку прямо на него), до 8 питомцев одновременно, у каждого свои имя, характер и палитра.</p>
+
+      <h2>Что они умеют</h2>
+      <ul>
+        <li><strong>Живая физика</strong> — шаг-вприсядку, наклон от скорости, желейное приземление, броски мышью с закруткой и «бильярдные» столкновения между питомцами.</li>
+        <li><strong>Разговоры</strong> — если питомцев несколько, они подходят друг к другу и болтают по очереди: 24 сценария диалогов на трёх языках.</li>
+        <li><strong>Гладенье</strong> — подержи курсор на питомце полторы секунды: зажмурится, замурчит и над головой всплывут сердечки.</li>
+        <li><strong>Характеры</strong> — весельчак, ворчун, соня и непоседа: скорость, прыгучесть и фразы у всех разные.</li>
+        <li><strong>Реакции на систему</strong> — смена громкости («Ой, погромче!»), долгое отсутствие за компьютером и «С возвращением!», прятание под полноэкранными окнами.</li>
+        <li><strong>Material You</strong> — меню строится в стиле Material 3, палитра берётся из цвета твоей фотографии, светлая и тёмная темы.</li>
+        <li><strong>3 языка</strong> — русский, English, polski; фразы и диалоги правятся в <code>words.txt</code> и <code>dialogs.txt</code> на лету.</li>
+      </ul>
+
+      <h2>Шесть печенек</h2>
+      <p>ПКМ → «Покормить печенькой» — печенька летит к питомцу по дуге. У каждой своя реакция:</p>
+      <ul>
+        <li><strong>Пиксельная</strong> — «Квадратно! Круто!»</li>
+        <li><strong>Звёздная</strong> — «Я звезда! Сияю!» — бодрая закрутка и сильный прыжок</li>
+        <li><strong>Шоколадная</strong> — «Ням! Самая вкусная!»</li>
+        <li><strong>Орео</strong> — «Хрум! Печенье с кремом!» — вальяжная, медленная подача</li>
+        <li><strong>Красный бархат</strong> — «Ой, празднично!» — самая быстрая подача</li>
+        <li><strong>Пряничный</strong> — «Он живой!! Отпусти!» — питомец на секунду ошалевает</li>
+      </ul>
+      <p><img src="/img/minipets/ck1.png" alt="Пиксельная печенька" style="height:64px;margin:6px 10px 6px 0"> <img src="/img/minipets/ck2.png" alt="Звёздная печенька" style="height:64px;margin:6px 10px 6px 0"> <img src="/img/minipets/ck3.png" alt="Шоколадная печенька" style="height:64px;margin:6px 10px 6px 0"> <img src="/img/minipets/ck4.png" alt="Печенье Орео" style="height:64px;margin:6px 10px 6px 0"> <img src="/img/minipets/ck5.png" alt="Красный бархат" style="height:64px;margin:6px 10px 6px 0"> <img src="/img/minipets/ck6.png" alt="Пряничный человечек" style="height:64px;margin:6px 0 6px 0"></p>
+
+      <h2>Как играть</h2>
+      <ul>
+        <li><strong>ЛКМ по питомцу</strong> — присядет и подпрыгнет (в полёте можно подкинуть ещё).</li>
+        <li><strong>Зажать и тянуть</strong> — несёшь как маятник; разогнаться и отпустить — бросок с закруткой.</li>
+        <li><strong>ПКМ</strong> — меню: словечко, покормить, новый питомец, фото, настройки, пауза.</li>
+        <li><strong>Перетащить картинку</strong> на питомца — он станет твоим фото.</li>
+      </ul>
+
+      <h2>Сборка из исходников</h2>
+      <p>Нужен <code>gcc</code> из MinGW-w64 (опционально Rust). Двойной клик по <code>build.bat</code> — и готово. Хот-функции рисования написаны на Rust без стандартной библиотеки; без Rust собирается тот же код на C.</p>
+    </article>
+
+    <section class="more"><h2>Другие проекты</h2><div class="more-row"><a class="chip" href="/atoll/">Atoll</a><a class="chip" href="/discord-slim/">Discord Slim</a><a class="chip" href="/taskmac/">TaskMac</a><a class="chip" href="/axolaunch/">Axolaunch</a><a class="chip" href="/crumb-browser/">Crumb</a><a class="chip" href="/notepad-you/">Notepad You</a><a class="chip" href="/cookie-player/">Cookie Player</a></div><p class="spa"><a href="/#/p/minipets">Открыть в каталоге со всем функционалом сайта →</a></p></section>
+  </main>
+
+  <footer class="foot">
+    <span>c 2026 keysliong — сделано из печеньев <img class="foot-logo" src="/img/logo.svg" alt=""></span>
+    <span class="foot-links"><a href="/cookie-player/">Cookie Player</a> · <a href="/atoll/">Atoll</a> · <a href="/discord-slim/">Discord Slim</a> · <a href="/taskmac/">TaskMac</a></span>
+    <a href="https://github.com/keysliong" target="_blank" rel="noopener">GitHub</a>
+  </footer>
+</body>
+</html>

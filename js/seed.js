@@ -373,6 +373,38 @@ export const SEED = [
 - В полноэкранных играх и видео Dock прячется, развёрнутые окна под него не заходят.
 - При выходе прежняя панель задач возвращается.`,
   },
+  {
+    id: 'minipets',
+    title: 'MiniPets',
+    tagline: 'Питомцы прыгают по панели задач, болтают и едят печеньки',
+    category: 'app',
+    status: 'release',
+    version: '1.0',
+    accent: '#ffc79a',
+    icon: 'img/minipets/icon.png',
+    shots: ['img/minipets/cover.png', 'img/minipets/menu.png'],
+    platforms: ['Windows'],
+    tags: ['C', 'Rust', 'Win32', 'Material You'],
+    order: 12,
+    downloads: [
+      { os: 'windows', label: 'mini_pet.exe', url: 'https://github.com/keysliong/MiniPets/releases/latest/download/mini_pet.exe', size: 2090231 },
+    ],
+    links: [
+      { label: 'Скачать для Windows', url: 'https://github.com/keysliong/MiniPets/releases/latest/download/mini_pet.exe', primary: true },
+      { label: 'Страница проекта', url: 'https://keysliong.github.io/minipets/' },
+      { label: 'GitHub', url: 'https://github.com/keysliong/MiniPets' },
+    ],
+    description: `Твоё фото живёт на панели задач: ходит-вприсядку, прыгает как желе, таскается мышью и подружится с другими питомцами.
+
+## Что умеют
+- **Живая физика**: разгон и наклон при ходьбе, пружинное приземление, броски мышью с закруткой, толкучка между питомцами.
+- **Разговоры**: питомцы подходят друг к другу и болтают — 24 сценария диалогов на трёх языках.
+- **Гладенье**: подержи курсор на питомце полторы секунды — зажмурится, замурчит, всплывут сердечки.
+- **Шесть печенек**: Орео бодрит ленивой подачей, красный бархат разгоняет, пряничный человечек пугает («Он живой!!»).
+- **Реакции на систему**: смена громкости, долгое отсутствие за компьютером, полноэкранные игры и смена мониторов.
+- **Material You**: палитра меню и пузырей строится из цвета твоей фотографии, тема тянется за Windows.
+- **Три языка**: русский, English, polski.`,
+  },
 ];
 
 export const CATEGORIES = {
