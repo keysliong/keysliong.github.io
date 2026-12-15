@@ -379,15 +379,15 @@ export const SEED = [
     tagline: 'Питомцы прыгают по панели задач, болтают и едят печеньки',
     category: 'app',
     status: 'release',
-    version: '1.0',
+    version: '1.1',
     accent: '#ffc79a',
     icon: 'img/minipets/icon.png',
-    shots: ['img/minipets/cover.png', 'img/minipets/menu.png'],
+    shots: ['img/minipets/cover.png', 'img/minipets/hats.png', 'img/minipets/menu.png'],
     platforms: ['Windows'],
     tags: ['C', 'Rust', 'Win32', 'Material You'],
     order: 12,
     downloads: [
-      { os: 'windows', label: 'mini_pet.exe', url: 'https://github.com/keysliong/MiniPets/releases/latest/download/mini_pet.exe', size: 2090231 },
+      { os: 'windows', label: 'mini_pet.exe', url: 'https://github.com/keysliong/MiniPets/releases/latest/download/mini_pet.exe', size: 2101917 },
     ],
     links: [
       { label: 'Скачать для Windows', url: 'https://github.com/keysliong/MiniPets/releases/latest/download/mini_pet.exe', primary: true },
@@ -401,6 +401,11 @@ export const SEED = [
 - **Разговоры**: питомцы подходят друг к другу и болтают — 24 сценария диалогов на трёх языках.
 - **Гладенье**: подержи курсор на питомце полторы секунды — зажмурится, замурчит, всплывут сердечки.
 - **Шесть печенек**: Орео бодрит ленивой подачей, красный бархат разгоняет, пряничный человечек пугает («Он живой!!»).
+- **Сон ночью**: с 23:00 до 7:00 питомцы спят на панели задач («Zzz...»), клик будит, утром здороваются.
+- **Напоминания**: «13:00 Пора обедать!» или «каждые 90 минут попей водички» — питомец подпрыгнет и напомнит.
+- **Мячик**: брось мяч из меню — питомцы гоняются за ним и пинают друг другу.
+- **Праздники**: новогодние шапки в декабре и шляпы ведьмы на Хэллоуин.
+- **Размер облачка** настраивается, а в полноэкранных играх и видео питомцы прячутся.
 - **Реакции на систему**: смена громкости, долгое отсутствие за компьютером, полноэкранные игры и смена мониторов.
 - **Material You**: палитра меню и пузырей строится из цвета твоей фотографии, тема тянется за Windows.
 - **Три языка**: русский, English, polski.`,
